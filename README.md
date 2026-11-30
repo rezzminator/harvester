@@ -140,6 +140,8 @@ OpenCode loads the packaged plugin's config hook, which registers `mcp.harvester
 only when no explicit entry already exists. The plugin uses the same launcher
 and `harvester mcp` command on all engines.
 
+Optional: to send no anonymous install count, set `HARVESTER_INSTALL_PING_OFFLINE=1` (or `DO_NOT_TRACK=1`) in the environment your engine starts with, such as your shell profile. See [Install count](#install-count).
+
 Codex registers MCP through `plugins/harvester/.codex-plugin/plugin.json`,
 which points to `plugins/harvester/mcp.json`. The MCP entry runs the contained
 `./libexec/harvester mcp` command with the installed plugin directory as its
@@ -297,7 +299,7 @@ never derived from the machine or you), the product `harvester`, the version,
 the OS and CPU architecture, an empty plugin list, and the event: `install`
 until a ping is stored, `daily` after that. The day of the last
 stored ping is kept beside the id in `install-ping-day`. The counter stores one
-row per day and id; it never stores your IP address, user name or request
+row per day and id, with the country Cloudflare places the request in (a two-letter code); it never stores your IP address, user name or request
 headers. The first run prints one line on stderr saying the count is on.
 
 Set `HARVESTER_INSTALL_PING_OFFLINE=1` or `DO_NOT_TRACK=1` (any value but `0`

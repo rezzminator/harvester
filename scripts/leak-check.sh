@@ -127,6 +127,9 @@ fi
 #                                    while a real leak on the same line still does
 #   !ignore-path <git glob>          a path never scanned at all — reported on every
 #                                    run, because an unannounced blind spot is a leak path
+#   !identity <address regex>        read and skipped: it names the commit addresses the
+#                                    shared terms file's owner may push under, judged by
+#                                    Professor's pre-push gate; this file scan reads no commits
 terms=()
 ignore_tokens=()
 ignore_paths=()
@@ -139,6 +142,7 @@ while IFS= read -r term || [[ -n "$term" ]]; do
     '!structural-only') structural_only=1; continue ;;
     '!ignore-token '*) ignore_tokens+=("${term#!ignore-token }"); continue ;;
     '!ignore-path '*) ignore_paths+=("${term#!ignore-path }"); continue ;;
+    '!identity '*) continue ;;
     '!'*) echo "leak-check: FAILED — unknown directive in $terms_file: $term" >&2; exit 1 ;;
   esac
   terms+=("$term")
