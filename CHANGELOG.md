@@ -2,6 +2,12 @@
 
 Every release of harvester. Versions follow [semantic versioning](https://semver.org); each release is the `main` commit tagged `v<version>`, with a GitHub release.
 
+## [0.4.1] — 2026-12-01
+
+### Changed
+
+- The README's Install count section now says the counter stores, with each day's row, the country Cloudflare places the request in (a two-letter code), and still never your IP address, user name or request headers. The install instructions now say how to send no count: set `HARVESTER_INSTALL_PING_OFFLINE=1` (or `DO_NOT_TRACK=1`) in the environment your engine starts with, such as your shell profile. No behaviour changed.
+
 ## [0.4.0] — 2026-11-28
 
 ### Added
