@@ -2,6 +2,23 @@
 
 Every release of harvester. Versions follow [semantic versioning](https://semver.org); each release is the `main` commit tagged `v<version>`, with a GitHub release.
 
+## [0.5.0] — 2026-12-01
+
+### Added
+
+- **The plugin ships its own offline doctor.** `harvester doctor --contract [--since RFC3339]` prints one `ok|WARN|FAIL {check}: {text} — fix: {fix}` line per check that needs no network: the log folder, the error and warning rows since `--since` (default 24 hours ago) grouped by event, a stale launcher install lock, level files near their cap, then configuration, the binary, the daemon, the gateway, the cache, the search backend in effect, the tools and the output limits. It writes nothing, starts no daemon, and exits 0 once it ran, 2 when it could not. `plugins/harvester/libexec/doctor` runs it from the plugin version's installed binary, or prints one `FAIL binary` line naming the fix when that binary is missing. `/harvester:doctor` now runs these checks first, then the full doctor's search and conversion rows.
+
+### Changed
+
+- **Daemons no longer replace each other in a loop.** The daemon alone judges whether its configuration is current, read in its own environment: a stdio proxy replaces only a stale or outdated daemon, a proxy's environment never replaces it, and an older proxy's replacement is refused until the configuration changes, so an old proxy can no longer hand the daemon back and forth. `harvester setup` applies a changed environment. A failing staleness check logs once per streak, and the doctor warns on it.
+- Every log event carries a level by cause: operator faults are warnings, caller deadlines and expected exits are info, so the doctor's error and warning counts name real faults.
+- The third-party reader rungs (Jina Reader and Defuddle) are removed: no page is read through a third-party reader proxy.
+
+### Fixed
+
+- A public image's alt text is no longer rewritten when a site link matches it.
+- A full `debug.jsonl` moves aside like every other level file, its log-capped row staying at debug level in the new file rather than landing as a warning, and the doctor's log-size check no longer reports `debug.jsonl`'s size.
+
 ## [0.4.1] — 2026-12-01
 
 ### Changed
