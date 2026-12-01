@@ -237,5 +237,14 @@ func TestContractLogSizeBound(t *testing.T) {
 		if got := contractLogSize(dir); len(got) != 1 || got[0] != want {
 			t.Errorf("size %d: got %q, want %q", tc.size, got, want)
 		}
+		// debug.jsonl is a bounded ring: full, it is no finding beside warnings.jsonl's verdict.
+		debug := filepath.Join(dir, "debug.jsonl")
+		mustWrite(t, debug, "")
+		if err := os.Truncate(debug, 20971521); err != nil {
+			t.Fatal(err)
+		}
+		if got := contractLogSize(dir); len(got) != 1 || got[0] != want {
+			t.Errorf("size %d with a full debug.jsonl: got %q, want %q", tc.size, got, want)
+		}
 	}
 }
