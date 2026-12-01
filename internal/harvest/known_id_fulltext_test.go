@@ -67,7 +67,7 @@ func recordPageHarvester(t *testing.T, pdf string) *Harvester {
 	})
 	return mustNew(t, Options{
 		CacheDir: t.TempDir(), Client: &http.Client{Transport: web}, Chrome: &http.Client{Transport: web},
-		Jina: &http.Client{Transport: web}, OA: &http.Client{Transport: web}, Converter: &anchorConverter{},
+		OA: &http.Client{Transport: web}, Converter: &anchorConverter{},
 	})
 }
 

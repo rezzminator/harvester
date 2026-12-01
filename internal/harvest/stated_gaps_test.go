@@ -98,7 +98,6 @@ func TestGenericThreadGapsAreNamed(t *testing.T) {
 				CacheDir:    t.TempDir(),
 				Client:      &http.Client{Transport: served},
 				Chrome:      &http.Client{Transport: served},
-				Jina:        &http.Client{Transport: served},
 				OA:          &http.Client{Transport: served},
 				Converter:   converter,
 				BrowserRung: browserOff(),

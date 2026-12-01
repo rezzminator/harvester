@@ -251,7 +251,7 @@ func TestHarvesterChaos(t *testing.T) {
 	})}
 	h := mustNew(t, Options{
 		ContactEmail: "test@example.org", CacheDir: t.TempDir(),
-		Client: direct, Chrome: elsewhere, Jina: elsewhere, OA: elsewhere,
+		Client: direct, Chrome: elsewhere, OA: elsewhere,
 		Converter: rig, BrowserRung: browserOff(),
 		// one walk per failing key holds only while its failure is cached: a
 		// slow runner never outlives it

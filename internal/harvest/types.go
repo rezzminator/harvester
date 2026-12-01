@@ -221,16 +221,14 @@ type Options struct {
 	CacheTTL       time.Duration
 	Client         *http.Client
 	Chrome         *http.Client
-	Jina           *http.Client
 	OA             *http.Client
 	Converter      Converter
 	MaxBytes       int64
 	LocalRoots     []string
-	JinaURL        string
 	DOIMirrorURL   string
 	MaxInlineChars int
 	// ProxyURL, when set, is applied to every default transport (direct,
-	// Chrome, binary, Jina, and OA). UserAgent customizes only direct/Jina;
+	// Chrome, binary, and OA). UserAgent customizes only direct;
 	// Chrome keeps its captured impersonation profile and OA keeps its polite
 	// scholarly identity.
 	ProxyURL  string
@@ -377,7 +375,6 @@ type Harvester struct {
 	chrome       *http.Client
 	binaryDirect *http.Client
 	binaryChrome *http.Client
-	jina         *http.Client
 	oa           *http.Client
 	userAgent    string
 	cache        *Cache
@@ -476,13 +473,10 @@ func New(options Options) (*Harvester, error) {
 	if options.MaxInlineChars <= 0 {
 		options.MaxInlineChars = defaultMaxInlineChars
 	}
-	if options.JinaURL == "" {
-		options.JinaURL = "https://r.jina.ai/"
-	}
 	// Every client below is built with options.ResolvePublic, and that resolver
 	// reaches the dialer through pinnedDialContext/publicIPs — so installing the
-	// DoH resolver here is the ONE place that moves all six transports (direct,
-	// chrome, both binary tiers, jina, oa) off a resolver the network can
+	// DoH resolver here is the ONE place that moves all five transports (direct,
+	// chrome, both binary tiers, oa) off a resolver the network can
 	// rewrite. A caller that supplied its own resolver keeps it.
 	if options.ResolvePublic == nil {
 		options.ResolvePublic = ResolvePublicHost
@@ -511,10 +505,6 @@ func New(options Options) (*Harvester, error) {
 	if !customChrome {
 		binaryChrome = safeHTTPClientTimeout(true, 60*time.Second, options.ResolvePublic)
 	}
-	jina := options.Jina
-	if jina == nil {
-		jina = safeHTTPClient(false, options.ResolvePublic)
-	}
 	oa := options.OA
 	if oa == nil {
 		if customClient {
@@ -534,7 +524,6 @@ func New(options Options) (*Harvester, error) {
 		configureProxy(chrome, options.ProxyURL)
 		configureProxy(binaryDirect, options.ProxyURL)
 		configureProxy(binaryChrome, options.ProxyURL)
-		configureProxy(jina, options.ProxyURL)
 		configureProxy(oa, options.ProxyURL)
 	}
 	userAgent := options.UserAgent
@@ -543,7 +532,6 @@ func New(options Options) (*Harvester, error) {
 	}
 	setUserAgent(client, userAgent)
 	setUserAgent(binaryDirect, userAgent)
-	setUserAgent(jina, userAgent)
 	return &Harvester{
 		options:      options,
 		clock:        options.Clock,
@@ -551,7 +539,6 @@ func New(options Options) (*Harvester, error) {
 		chrome:       chrome,
 		binaryDirect: binaryDirect,
 		binaryChrome: binaryChrome,
-		jina:         jina,
 		oa:           oa,
 		userAgent:    userAgent,
 		cache:        newCache(options.CacheDir, options.CacheTTL, options.Clock),

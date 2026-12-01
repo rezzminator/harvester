@@ -160,7 +160,6 @@ func (site *forumSite) harvester(t *testing.T) *Harvester {
 		CacheDir:    t.TempDir(),
 		Client:      &http.Client{Transport: direct},
 		Chrome:      &http.Client{Transport: roundTripFunc(site.roundTrip)},
-		Jina:        &http.Client{Transport: missing},
 		OA:          &http.Client{Transport: missing},
 		Converter:   &browserSpyConverter{},
 		BrowserRung: browserOff(),

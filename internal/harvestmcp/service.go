@@ -263,7 +263,6 @@ func newHarvester(runtime Runtime) (*harvest.Harvester, *harvestpy.Converter, er
 		MaxDownloadBytes:      runtime.MaxDownloadBytes,
 		Client:                runtime.Client,
 		Chrome:                nil,
-		Jina:                  nil,
 		OA:                    nil,
 		Converter:             converter,
 		LocalRoots:            runtime.LocalRoots,

@@ -119,7 +119,6 @@ func TestShareRefusedServicesFailByNameWithoutAFetch(t *testing.T) {
 				CacheDir:  t.TempDir(),
 				Client:    &http.Client{Transport: transport},
 				Chrome:    &http.Client{Transport: transport},
-				Jina:      &http.Client{Transport: transport},
 				Converter: &fakeConverter{},
 			})
 			for name, result := range map[string]Result{
@@ -182,7 +181,6 @@ func TestShareSignInPageIsANamedFailureNeverTheDocument(t *testing.T) {
 		CacheDir:  t.TempDir(),
 		Client:    &http.Client{Transport: transport},
 		Chrome:    &http.Client{Transport: transport},
-		Jina:      &http.Client{Transport: transport},
 		Converter: &fakeConverter{},
 	})
 	for name, result := range map[string]Result{

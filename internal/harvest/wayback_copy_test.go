@@ -38,7 +38,6 @@ func TestWaybackCopyIsNamedAsTheArchive(t *testing.T) {
 		CacheDir: t.TempDir(),
 		Client:   &http.Client{Transport: served},
 		Chrome:   &http.Client{Transport: served},
-		Jina:     &http.Client{Transport: served},
 		OA:       &http.Client{Transport: archive},
 		Converter: legacyConverterFunc(
 			func(_ context.Context, _, _ string, raw []byte) (string, error) {

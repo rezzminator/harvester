@@ -341,7 +341,7 @@ func publicSuccessSkeleton(source string, result Result) Result {
 	}
 }
 
-// PublicMethod names the rung that stored a page (direct, jina,
+// PublicMethod names the rung that stored a page (direct,
 // browser-chrome, …) without its provider: a mirror provider's method, or any
 // method carrying an address after its colon, is published as its class alone.
 func PublicMethod(method string) string {

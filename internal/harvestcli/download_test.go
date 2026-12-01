@@ -76,7 +76,7 @@ func newFixtureSite(t *testing.T) *fixtureSite {
 	previous := newHarvester
 	newHarvester = func(runtime harvestmcp.Runtime) (*harvest.Harvester, error) {
 		return harvest.New(harvest.Options{
-			CacheDir: runtime.CacheDir, Client: fixtureClient(), Chrome: fixtureClient(), Jina: fixtureClient(),
+			CacheDir: runtime.CacheDir, Client: fixtureClient(), Chrome: fixtureClient(),
 			OA: fixtureClient(),
 			ResolvePublic: func(_ context.Context, host string) ([]net.IP, error) {
 				t.Errorf(

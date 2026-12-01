@@ -132,6 +132,13 @@ func TestDoctorDaemonRow(t *testing.T) {
 			warnings: 1,
 		},
 		{
+			name:   "a daemon that reports itself stale",
+			status: daemon.StatusInfo{PID: 42, Version: "0.4.0", UptimeSeconds: 90.4, Gateway: true, Stale: true},
+			want: fmt.Sprintf(running, "0.4.0") + " stale=true hint=its configuration changed or cannot be read; read daemon.log " +
+				"in the log folder, fix /etc/harvester.config.json, then run harvester setup\n",
+			warnings: 1,
+		},
+		{
 			name:   "an unsafe cleanup",
 			status: daemon.StatusInfo{PID: 42, Version: "0.4.0", UptimeSeconds: 90.4, Gateway: true, CleanupError: "remove daemon.new: permission denied"},
 			want: fmt.Sprintf(running, "0.4.0") + " cleanup_error=remove daemon.new: permission denied hint=read " +
@@ -142,7 +149,8 @@ func TestDoctorDaemonRow(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			stubSeam(t, &daemonStatus, func(context.Context, config.Runtime) (daemon.StatusInfo, error) { return tc.status, tc.err })
 			var rows bytes.Buffer
-			warnings := printDaemonDoctor(t.Context(), &rows, config.Runtime{Paths: paths.Values{Home: home}, Version: "0.4.0"})
+			warnings := printDaemonDoctor(t.Context(), &rows, config.Runtime{Paths: paths.Values{Home: home}, Version: "0.4.0",
+				Config: config.Config{Path: "/etc/harvester.config.json"}})
 			if rows.String() != tc.want || warnings != tc.warnings {
 				t.Fatalf("row  %q warnings=%d\nwant %q warnings=%d", rows.String(), warnings, tc.want, tc.warnings)
 			}
@@ -389,7 +397,7 @@ func TestDoctorLogsRow(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = os.Chmod(dir, 0o700) })
-	check("doctor: logs dir="+dir+" writable=false error=open "+dir+"/.doctor-write-N: permission denied hint=make "+dir+" writable by this user, or set PLUGIN_LOG_DIR to a writable directory\n", 1)
+	check("doctor: logs dir="+dir+" writable=false error=permission denied hint=make "+dir+" writable by this user, or set PLUGIN_LOG_DIR to a writable directory\n", 1)
 }
 
 func ptr[T any](value T) *T { return &value }

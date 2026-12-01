@@ -93,7 +93,6 @@ func TestLegacyConcurrentFailuresShareOneInFlightFetch(t *testing.T) {
 			CacheDir:     t.TempDir(),
 			Client:       client(),
 			Chrome:       client(),
-			Jina:         client(),
 			OA:           client(),
 			Converter: legacyConverterFunc(
 				func(context.Context, string, string, []byte) (string, error) { return "", nil },
@@ -132,17 +131,17 @@ func TestLegacyConcurrentFailuresShareOneInFlightFetch(t *testing.T) {
 		(!strings.Contains(first.Error, second.Error) && !strings.Contains(second.Error, first.Error)) {
 		t.Fatalf("shared failures=(%#v,%#v)", first, second)
 	}
-	wantRungs := []string{"direct", "chrome-impersonation", "jina", "defuddle", "wayback"}
+	wantRungs := []string{"direct", "chrome-impersonation", "wayback"}
 	if fmt.Sprint(first.Rungs) != fmt.Sprint(wantRungs) {
 		t.Fatalf("terminal rescue trace=%#v, want %#v", first.Rungs, wantRungs)
 	}
-	// One logical fetch walks direct, Chrome, Jina, defuddle, and Wayback. Its
+	// One logical fetch walks direct, Chrome, and Wayback. Its
 	// twin must share that whole walk instead of doubling the transport count.
 	mu.Lock()
 	gotCalls := calls
 	mu.Unlock()
-	if gotCalls != 5 {
-		t.Fatalf("transport calls=%d, want one five-rung walk", gotCalls)
+	if gotCalls != 3 {
+		t.Fatalf("transport calls=%d, want one three-rung walk", gotCalls)
 	}
 }
 
@@ -172,7 +171,6 @@ func TestLegacyPDFErrorBodiesNeverBecomeConvertedSuccess(t *testing.T) {
 		CacheDir: t.TempDir(),
 		Client:   &http.Client{Transport: wallTransport},
 		Chrome:   &http.Client{Transport: wallTransport},
-		Jina:     &http.Client{Transport: missingTransport},
 		OA:       &http.Client{Transport: missingTransport},
 		Converter: legacyConverterFunc(func(_ context.Context, kind, _ string, body []byte) (string, error) {
 			return "converted " + kind + "\n" + string(body), nil
@@ -208,7 +206,6 @@ func TestLegacyEmptyPDFConversionKeepsOCRRecoveryHint(t *testing.T) {
 		CacheDir: t.TempDir(),
 		Client:   &http.Client{Transport: pdfTransport},
 		Chrome:   &http.Client{Transport: pdfTransport},
-		Jina:     &http.Client{Transport: missingTransport},
 		OA:       &http.Client{Transport: missingTransport},
 		Converter: legacyConverterFunc(func(context.Context, string, string, []byte) (string, error) {
 			return "", nil
@@ -238,7 +235,6 @@ func TestLegacyPlainTextPassesThroughVerbatimAndCaches(t *testing.T) {
 		CacheDir: t.TempDir(),
 		Client:   &http.Client{Transport: plainTransport},
 		Chrome:   &http.Client{Transport: plainTransport},
-		Jina:     &http.Client{Transport: missingTransport},
 		OA:       &http.Client{Transport: missingTransport},
 		Converter: legacyConverterFunc(func(context.Context, string, string, []byte) (string, error) {
 			return "", fmt.Errorf("plain text must not enter the document converter")
@@ -320,7 +316,6 @@ func TestLegacyDOISuccessCachesUnderCanonicalIdentifierBeforeProviderResolution(
 		CacheDir:     t.TempDir(),
 		Client:       &http.Client{Transport: documentTransport},
 		Chrome:       &http.Client{Transport: documentTransport},
-		Jina:         &http.Client{Transport: documentTransport},
 		OA:           &http.Client{Transport: oaTransport},
 		Converter: legacyConverterFunc(func(context.Context, string, string, []byte) (string, error) {
 			return "# Open paper\n\ncomplete scholarly fixture", nil
@@ -389,7 +384,6 @@ func TestLegacyPDFAddressMustContainPDFBytesLocallyAndRemotely(t *testing.T) {
 			CacheDir: t.TempDir(),
 			Client:   &http.Client{Transport: wallTransport},
 			Chrome:   &http.Client{Transport: wallTransport},
-			Jina:     &http.Client{Transport: missingTransport},
 			OA:       &http.Client{Transport: missingTransport},
 			Converter: legacyConverterFunc(func(_ context.Context, _, _ string, raw []byte) (string, error) {
 				converts.Add(1)
@@ -458,7 +452,6 @@ func TestLegacyPaywalledDOIUsesWaybackThenReturnsCompleteLegalSourceReceipt(t *t
 			CacheDir: t.TempDir(),
 			Client:   &http.Client{Transport: pageTransport},
 			Chrome:   &http.Client{Transport: pageTransport},
-			Jina:     &http.Client{Transport: pageTransport},
 			OA:       &http.Client{Transport: oaTransport},
 			Converter: legacyConverterFunc(func(_ context.Context, _, _ string, raw []byte) (string, error) {
 				return string(raw), nil

@@ -66,7 +66,6 @@ func (site *redditArchiveSite) harvester(t *testing.T) *Harvester {
 		CacheDir:    t.TempDir(),
 		Client:      &http.Client{Transport: refused},
 		Chrome:      &http.Client{Transport: refused},
-		Jina:        &http.Client{Transport: refused},
 		OA:          &http.Client{Transport: archive},
 		Converter:   &fakeConverter{},
 		BrowserRung: browserOff(),
@@ -267,8 +266,8 @@ func TestRedditArchiveFailureIsNamedBesideReddits(t *testing.T) {
 	const (
 		source  = "https://www.reddit.com/r/stillingwell/comments/1abc2d/how_do_you_keep_notes_plans/"
 		refusal = "The source refused the harvester (HTTP 403 Forbidden): a bot block or an access rule, which the " +
-			"harvester cannot tell apart, and it never signs in. Rungs tried: direct, chrome-impersonation, jina, " +
-			"defuddle, reddit-archive, wayback. Find another copy at another URL (search_web, when configured) and " +
+			"harvester cannot tell apart, and it never signs in. Rungs tried: direct, chrome-impersonation, " +
+			"reddit-archive, wayback. Find another copy at another URL (search_web, when configured) and " +
 			"read it with read (urls), or with search_literature and read (publications) if it is a scholarly work."
 		unread = " The archive of Reddit that stands in for a refused page could not be read either; " +
 			"a retry later may reach it."

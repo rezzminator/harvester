@@ -2,10 +2,12 @@ package harvestpy
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/rezzminator/harvester/internal/clock"
 	"github.com/rezzminator/harvester/internal/deps"
@@ -91,9 +93,37 @@ for line in sys.stdin:
 	wantField(t, records[2], "cause", "close")
 	wantOp(t, records[3], "kill", "converter")
 	wantOp(t, records[4], "exit", "converter")
+	if records[4].Level != "INFO" {
+		t.Fatalf("the exit of a worker harvester stopped logged at %s, want INFO: %v", records[4].Level, records[4].Fields)
+	}
 	if strings.Contains(recorder.Raw(), "# converted") {
 		t.Fatalf("the response line reached the activity log: %s", recorder.Raw())
 	}
+}
+
+// TestConverterTimeoutRecordsInfo: a conversion that runs past its own
+// deadline is the document's outcome, returned to its caller: its request
+// record is INFO, naming the deadline.
+func TestConverterTimeoutRecordsInfo(t *testing.T) {
+	_, recorder := obs.Test(t)
+	runtime := poolRuntime(t, poolWorkerScript)
+	runtime.Workers = 1
+	runtime.Timeout = 300 * time.Millisecond
+	converter := poolConverter(t, runtime)
+	_, err := convertWithin(converter, 10*time.Second, Request{Path: poolInput(t, t.TempDir(), "hang.html"), Kind: "html"})
+	if !errors.Is(err, ErrConverterTimeout) {
+		t.Fatalf("hung conversion error = %v, want ErrConverterTimeout", err)
+	}
+	var requests []obs.Record
+	for _, record := range harvestpyRecords(recorder.Records()) {
+		if record.Message == "harvestpy.request" {
+			requests = append(requests, record)
+		}
+	}
+	if len(requests) != 1 || requests[0].Level != "INFO" {
+		t.Fatalf("harvestpy.request records = %+v, want one at INFO: %s", requests, recorder.Raw())
+	}
+	wantField(t, requests[0], obs.FieldErr, err.Error())
 }
 
 // TestBrowserWorkerEnsureAndCloseRecordProcessLifecycle pins item 15/16/17
@@ -207,6 +237,9 @@ func TestRunCommandWithRunnerRecordsProcessLifecycle(t *testing.T) {
 		t.Fatalf("record 1 = %q, want harvestpy.stderr", records[1].Message)
 	}
 	wantField(t, records[1], "line", "Using Python 3.11.15 environment at: .venv")
+	if records[1].Level != "DEBUG" {
+		t.Fatalf("a sidecar stderr line logged at %s, want DEBUG", records[1].Level)
+	}
 	wantOp(t, records[2], "request", "provision")
 	wantField(t, records[2], "subcmd", "uv")
 	wantField(t, records[2], "bytes", float64(len("fixture==1.0\n")))

@@ -129,10 +129,14 @@ func TestProcessReportsMissingCrashTimeoutAndEmpty(t *testing.T) {
 			}
 			fields := failures[0].Fields
 			duration, isNumber := fields[obs.FieldDur].(float64)
-			if failures[0].Level != "WARN" || fields["engine"] != "claude" || fields["timeout_ms"] != float64(tc.timeout.Milliseconds()) ||
+			wantLevel := "WARN"
+			if tc.name == "timeout" {
+				wantLevel = "INFO" // the engine's own slowness, its failure returned to the caller
+			}
+			if failures[0].Level != wantLevel || fields["engine"] != "claude" || fields["timeout_ms"] != float64(tc.timeout.Milliseconds()) ||
 				fields[obs.FieldErr] != tc.wantLogged || !isNumber || duration < 0 || duration > float64(elapsed.Milliseconds()) {
-				t.Fatalf("ask.failed = %s %+v, want WARN engine=claude timeout_ms=%d %s=%q and %s within %s (log %s)",
-					failures[0].Level, fields, tc.timeout.Milliseconds(), obs.FieldErr, tc.wantLogged, obs.FieldDur, elapsed, recorder.Raw())
+				t.Fatalf("ask.failed = %s %+v, want %s engine=claude timeout_ms=%d %s=%q and %s within %s (log %s)",
+					failures[0].Level, fields, wantLevel, tc.timeout.Milliseconds(), obs.FieldErr, tc.wantLogged, obs.FieldDur, elapsed, recorder.Raw())
 			}
 			if tc.name == "timeout" && !errors.Is(err, context.DeadlineExceeded) {
 				t.Fatalf("timeout lost cause: %v", err)

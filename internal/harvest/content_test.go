@@ -50,7 +50,6 @@ func TestBibliographicLandingCycleStopsAfterOneHop(t *testing.T) {
 			CacheDir:  t.TempDir(),
 			Client:    direct,
 			Chrome:    chrome,
-			Jina:      direct,
 			OA:        fixtureTwin(direct),
 			Converter: convert,
 		},
@@ -99,7 +98,7 @@ func TestBibliographicLandingFollowsFullTextDocumentLink(t *testing.T) {
 	chrome := &http.Client{Transport: transport}
 	h := mustNew(
 		t,
-		Options{CacheDir: t.TempDir(), Client: direct, Chrome: chrome, Jina: direct, OA: direct, Converter: convert},
+		Options{CacheDir: t.TempDir(), Client: direct, Chrome: chrome, OA: direct, Converter: convert},
 	)
 	got := h.Fetch(context.Background(), landingURL)
 	if got.Error != "" || got.Kind != "pdf" || !strings.Contains(got.Content, "A Sequential Analysis") {

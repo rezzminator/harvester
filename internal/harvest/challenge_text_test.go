@@ -28,8 +28,8 @@ func walledResult(rungs []string) Result {
 func TestChallengeMetByTheBrowserSaysARetryMayPass(t *testing.T) {
 	t.Parallel()
 	withBrowser := PublicFailureMessage(walledResult(
-		[]string{"direct", "chrome-impersonation", "jina", "defuddle", "browser", "wayback"}))
-	for _, want := range []string{"a retry later may pass", "another copy", "Rungs tried: direct, chrome-impersonation, jina, defuddle, browser, wayback"} {
+		[]string{"direct", "chrome-impersonation", "browser", "wayback"}))
+	for _, want := range []string{"a retry later may pass", "another copy", "Rungs tried: direct, chrome-impersonation, browser, wayback"} {
 		if !strings.Contains(withBrowser, want) {
 			t.Errorf("the browser-met wall lacks %q:\n%s", want, withBrowser)
 		}

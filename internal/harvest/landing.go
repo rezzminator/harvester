@@ -7,8 +7,6 @@ import (
 	"regexp"
 	"strings"
 
-	"golang.org/x/net/html"
-
 	"github.com/rezzminator/harvester/internal/obs"
 )
 
@@ -229,42 +227,6 @@ func (gaps carriedGaps) fail(message string) string {
 		return message
 	}
 	return gaps.refused + ". " + message
-}
-
-// readerLanding is the partial reason naming where a reader rung landed for
-// source, read from the page's canonical address (rel=canonical, else og:url)
-// in the reader's HTML of it doc: a reader follows redirects on its own side
-// and reports only the address it was asked for. A page naming no canonical
-// address leaves the redirect unknown, and that is named.
-func readerLanding(ctx context.Context, source string, doc *html.Node) string {
-	canonical := ""
-	if targets := relTargets(doc, "canonical"); len(targets) > 0 {
-		canonical = targets[0]
-	} else if meta := firstWithAttr(doc, "property", "og:url", nil); meta != nil {
-		canonical = strings.TrimSpace(nodeAttr(meta, "content"))
-	}
-	base, err := url.Parse(source)
-	if canonical == "" || err != nil {
-		return "the reader does not report the address it was answered from and the page names no canonical " +
-			"address: a redirect to another page could not be ruled out"
-	}
-	if parsed, parseErr := url.Parse(canonical); parseErr == nil {
-		canonical = base.ResolveReference(parsed).String()
-	}
-	where := "the reader was answered for " + safeURL(source) + " from " + safeURL(canonical)
-	switch classifyLanding(ctx, source, canonical) {
-	case landedElsewhere:
-		return where + " — a different page (the requested page may no longer exist)"
-	case landedLogin:
-		return where + " — a login page: the requested page was not served"
-	case landedHome:
-		return where + " — the site's home page (the requested page may no longer exist)"
-	case landedUnknown:
-		return "the page's canonical address (" + logSource(canonical) + ") does not parse: " +
-			"a redirect to another page could not be ruled out"
-	case landedSame:
-	}
-	return ""
 }
 
 // fetchRung is an HTTP rung's request for target, gaps updated with the

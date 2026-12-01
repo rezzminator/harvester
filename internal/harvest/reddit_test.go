@@ -64,8 +64,8 @@ func TestRedditThreadExtractorRendersTheTreeAndNamesEveryGap(t *testing.T) {
 	}
 }
 
-// A reader copy cannot preserve the thread metadata the site extractor reads from HTML.
-func TestRedditRefusalTriesTheBrowserBeforeReaders(t *testing.T) {
+// A Reddit refusal is answered by the browser rung or not at all.
+func TestRedditRefusalTriesTheBrowser(t *testing.T) {
 	t.Parallel()
 	const source = "https://www.reddit.com/r/examplesub/comments/abc123/placeholder_thread_title/"
 	for _, tc := range []struct {
@@ -75,48 +75,17 @@ func TestRedditRefusalTriesTheBrowserBeforeReaders(t *testing.T) {
 		method  string
 	}{
 		{"thread rendered", browserOn(), &browserSpyConverter{html: wallFixture(t, "reddit-thread-rendered.html"), status: http.StatusOK}, "browser-chrome"},
-		{"browser refused", browserOn(), &browserSpyConverter{html: "<html><body>checking your browser</body></html>", status: http.StatusForbidden}, "jina"},
-		{"browser unavailable", browserOn(), &browserSpyConverter{err: errors.New("chrome missing")}, "jina"},
-		{"browser disabled", browserOff(), &browserSpyConverter{}, "jina"},
-		{"defuddle fallback", browserOn(), &browserSpyConverter{status: http.StatusForbidden}, "defuddle-reader"},
+		{"browser refused", browserOn(), &browserSpyConverter{html: "<html><body>checking your browser</body></html>", status: http.StatusForbidden}, ""},
+		{"browser unavailable", browserOn(), &browserSpyConverter{err: errors.New("chrome missing")}, ""},
+		{"browser disabled", browserOff(), &browserSpyConverter{}, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			origin := roundTripFunc(func(request *http.Request) (*http.Response, error) {
-				if request.URL.Host == "defuddle.md" {
-					return response(
-						request,
-						http.StatusOK,
-						"text/plain",
-						strings.Repeat("Reader thread copy with comments. ", 30),
-					), nil
-				}
 				return response(
 					request,
 					http.StatusForbidden,
 					"text/html",
 					"<html><body>checking your browser</body></html>",
-				), nil
-			})
-			reader := roundTripFunc(func(request *http.Request) (*http.Response, error) {
-				if tc.method == "defuddle-reader" && request.Header.Get(readerHTMLFormat) != "html" {
-					return response(request, http.StatusServiceUnavailable, "text/plain", "busy"), nil
-				}
-				if *tc.browser && tc.spy.browserCalls == 0 {
-					t.Error("reader was asked before the enabled browser could render the Reddit thread")
-				}
-				if request.Header.Get(readerHTMLFormat) == "html" {
-					return response(
-						request,
-						http.StatusOK,
-						"text/html",
-						"<html><body><p>Reader copy.</p></body></html>",
-					), nil
-				}
-				return response(
-					request,
-					http.StatusOK,
-					"text/plain",
-					strings.Repeat("Reader thread copy with comments. ", 30),
 				), nil
 			})
 			h := mustNew(t, Options{
@@ -125,13 +94,18 @@ func TestRedditRefusalTriesTheBrowserBeforeReaders(t *testing.T) {
 				Chrome: &http.Client{
 					Transport: origin,
 				},
-				Jina:        &http.Client{Transport: reader},
 				OA:          &http.Client{Transport: origin},
 				Converter:   tc.spy,
 				BrowserRung: tc.browser,
 				Clock:       newPacingClock(),
 			})
 			result := h.FetchWithOptions(context.Background(), source, FetchOptions{Refresh: true})
+			if tc.method == "" {
+				if result.Error == "" || result.Method != "" {
+					t.Fatalf("a thread no rung read was stored: method=%q rungs=%v", result.Method, result.Rungs)
+				}
+				return
+			}
 			if result.Error != "" || result.Method != tc.method {
 				t.Fatalf(
 					"Reddit refusal stored method=%q rungs=%v error=%q, want %s",
@@ -144,14 +118,12 @@ func TestRedditRefusalTriesTheBrowserBeforeReaders(t *testing.T) {
 			if *tc.browser && tc.spy.browserCalls != 1 {
 				t.Errorf("browser rendered %d times, want once", tc.spy.browserCalls)
 			}
-			if tc.method == "browser-chrome" {
+			{
 				for _, want := range []string{"# Placeholder thread title", "**Score:** 321", "12 stated · 8 loaded", "  - **u/bravo_placeholder** · 55 points"} {
 					if !strings.Contains(result.Content, want) {
 						t.Errorf("rendered Reddit thread lacks %q", want)
 					}
 				}
-			} else if !strings.Contains(result.Partial, "the Reddit extractor could not run: scores, nesting and stated-count reconciliation are missing") {
-				t.Fatalf("reader copy omitted the Reddit extraction gap: %q", result.Partial)
 			}
 		})
 	}
@@ -619,7 +591,6 @@ func (site *redditSite) harvester(
 		CacheDir:    t.TempDir(),
 		Client:      &http.Client{Transport: roundTripFunc(site.roundTrip)},
 		Chrome:      &http.Client{Transport: roundTripFunc(site.roundTrip)},
-		Jina:        &http.Client{Transport: missing},
 		OA:          &http.Client{Transport: missing},
 		Converter:   spy,
 		BrowserRung: browserRung,

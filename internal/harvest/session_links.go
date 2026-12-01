@@ -10,8 +10,7 @@ import (
 // client — ?sid=<32 hex> or &sid=<32 hex>, an md5 — so a stored forum thread
 // carries one per link: noise that changes on every fetch and identifies the
 // session that fetched it. The pass is general, not phpBB-detected: the
-// stored markdown no longer holds the generator markup, a reader rung's copy
-// of the page never did, and the 32-hex shape is the session id's own mark
+// stored markdown no longer holds the generator markup, and the 32-hex shape is the session id's own mark
 // wherever it appears. A sid of another shape is kept: Slashdot's
 // comments.pl?sid=<digits> is the story the link names (slashdot.go).
 

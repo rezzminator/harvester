@@ -131,26 +131,16 @@ func paginationLabel(target *url.URL) string {
 // next one with no rel="next". Only a named page (a page segment or a paging
 // key) counts: a bare trailing number is as often a document id, so a list of
 // links to other articles (/articles/1041, /articles/1042) is no paginator,
-// nor are WordPress's post ids (?p=146). The reader rungs' markdown is read
-// the same way (markdownContinuation), plus a link labelled Next.
+// nor are WordPress's post ids (?p=146).
 
-var (
-	// paginationNumberRe captures the number of a trailing named page segment.
-	paginationNumberRe = regexp.MustCompile(`(?i)/page[-/]?(\d+)/?$`)
-	// markdownLinkRe is a markdown link: its label and its target.
-	markdownLinkRe = regexp.MustCompile(`\[([^\]\n]*)\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"\n]*")?\s*\)`)
-)
+// paginationNumberRe captures the number of a trailing named page segment.
+var paginationNumberRe = regexp.MustCompile(`(?i)/page[-/]?(\d+)/?$`)
 
 // pageKey is the paging key most sites use.
 const pageKey = "page"
 
 // pageNumberKeys are the paging keys whose value is a page number.
 var pageNumberKeys = map[string]bool{pageKey: true, "pg": true, "paged": true}
-
-// nextLinkLabels are the labels of a link to the next page.
-var nextLinkLabels = map[string]bool{
-	"next": true, "next page": true, "›": true, "»": true, "next ›": true, "next »": true, "next >": true,
-}
 
 // continuationNote is the partial reason naming target, the page's next page,
 // which how (the link that names it) shows.
@@ -213,42 +203,9 @@ func anchorTargets(doc *html.Node, page *url.URL) []*url.URL {
 	return targets
 }
 
-// markdownContinuation names a reader rung's markdown's un-followed next page
-// for the partial marker: a link labelled Next that continues page's own
-// address, or its numbered next page; "" when it links none.
-func markdownContinuation(markdown string, page *url.URL) string {
-	labels, targets := markdownLinks(markdown, page)
-	for i, target := range targets {
-		if nextLinkLabels[labels[i]] && continuesPage(page, target) {
-			return continuationNote("a Next link", target)
-		}
-	}
-	if next := numberedNext(page, targets); next != nil {
-		return continuationNote("a numbered page link", next)
-	}
-	return ""
-}
-
-// markdownLinks are markdown's links: each one's label, lowercased, and the
-// address it resolves to against page.
-func markdownLinks(markdown string, page *url.URL) (labels []string, targets []*url.URL) {
-	for _, match := range markdownLinkRe.FindAllStringSubmatch(markdown, -1) {
-		parsed, err := url.Parse(match[2])
-		if err != nil {
-			continue
-		}
-		target := page.ResolveReference(parsed)
-		target.Fragment = ""
-		labels = append(labels, strings.ToLower(strings.Join(strings.Fields(strings.Trim(match[1], "*_` ")), " ")))
-		targets = append(targets, target)
-	}
-	return labels, targets
-}
-
 // The paged address. An address naming its own page (?page=2, /page/2) is one
 // page of a listing, the pages after it unread. Its next page is named when a
-// rung saw it; when no rung saw a pager at all — a wall served in its place, a
-// reader's markdown without one — the listing's later pages are named instead
+// rung saw it; when no rung saw a pager at all — a wall served in its place — the listing's later pages are named instead
 // (pagedListing). A pager that shows this page as its last answers the
 // question, and nothing is named.
 

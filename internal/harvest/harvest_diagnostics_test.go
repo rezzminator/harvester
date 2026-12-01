@@ -17,27 +17,6 @@ func TestTitleGuessResultEchoesGivenValue(t *testing.T) {
 	}
 }
 
-func TestNoteRungOutcomeOnErrorNamesItsKind(t *testing.T) {
-	t.Parallel()
-	err := errors.New("connection refused")
-	gotKind, gotErr := noteRungOutcome(err, nil, "")
-	if gotErr != err {
-		t.Fatalf("err = %v, want %v", gotErr, err)
-	}
-	if gotKind != errorKind(err) {
-		t.Fatalf("kind = %q, want %q", gotKind, errorKind(err))
-	}
-}
-
-func TestNoteRungOutcomeOnAnswerKeepsPriorErr(t *testing.T) {
-	t.Parallel()
-	priorErr := errors.New("earlier failure")
-	gotKind, gotErr := noteRungOutcome(nil, priorErr, "connect")
-	if gotErr != priorErr || gotKind != "connect" {
-		t.Fatalf("err/kind = %v/%q, want the prior values preserved on a reader's answer", gotErr, gotKind)
-	}
-}
-
 func TestConverterNoteAppendsOnlyWhenNothingMoreSpecificClaimedIt(t *testing.T) {
 	t.Parallel()
 	base := "base message"

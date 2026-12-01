@@ -240,7 +240,6 @@ func (h *Harvester) scopedTo(headers CallerHeaders) *Harvester {
 		chrome:       h.chrome,
 		binaryDirect: h.binaryDirect,
 		binaryChrome: h.binaryChrome,
-		jina:         h.jina,
 		oa:           h.oa,
 		userAgent:    h.userAgent,
 		cache:        newCache(filepath.Join(h.cache.root, callerCacheDir, hash), h.cache.ttl, h.cache.clock),
@@ -317,15 +316,14 @@ func scopeCallerRedirects(ctx context.Context, client *http.Client, defaults htt
 }
 
 // MarkHeaderless names, in the result's partial reasons, a read the ladder
-// reached through a rung that ran without the caller's headers (a reader
-// service or an archive copy).
+// reached through a rung that ran without the caller's headers (an archive
+// copy).
 func (c CallerHeaders) MarkHeaderless(result Result) Result {
 	if c.Len() == 0 || result.Error != "" || strings.Contains(result.Partial, headerlessNote) {
 		return result // readThroughLanding already named the omission
 	}
 	method := strings.ToLower(result.Method)
-	if !strings.HasPrefix(method, "jina") && !strings.HasPrefix(method, "defuddle") &&
-		!strings.Contains(method, rungWayback) && !strings.Contains(method, "archive") {
+	if !strings.Contains(method, rungWayback) && !strings.Contains(method, "archive") {
 		return result
 	}
 	reason := "read through " + result.Method + ", which ran " + headerlessNote

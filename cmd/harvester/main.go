@@ -9,7 +9,9 @@ import (
 	"io"
 	"os"
 	"os/signal"
+	"slices"
 	"syscall"
+	"time"
 
 	"github.com/rezzminator/harvester/internal/ask"
 	"github.com/rezzminator/harvester/internal/cli"
@@ -61,6 +63,10 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 		}
 		fmt.Fprintln(stdout, config.Path(home))
 		return 0
+	}
+	if len(args) > 0 && args[0] == "doctor" && slices.Contains(args[1:], "--contract") {
+		// Before the runtime load and the log: the contract mode reports a broken config and writes no row.
+		return doctor.Contract(args[1:], stdout, stderr, version, time.Now())
 	}
 	runtime, err := config.LoadRuntime("")
 	if err != nil {

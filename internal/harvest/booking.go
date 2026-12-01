@@ -10,9 +10,9 @@ import (
 // The Booking.com hotel review gap. A hotel page (www.booking.com/hotel/{cc}/
 // {slug}.html) and its review page (/reviews/{cc}/hotel/{slug}.html, which
 // redirects to the hotel page) answer every anonymous HTTP rung with an AWS
-// WAF challenge (HTTP 202); a reader service's copy states the hotel's review
-// count ("Guest reviews (1,389)") but shows only a few guests' highlighted
-// excerpts. The review list the page loads is the site's own GraphQL API
+// WAF challenge (HTTP 202); the page a browser render serves states the
+// hotel's review count ("Guest reviews (1,389)") but shows only a few guests'
+// highlighted excerpts. The review list the page loads is the site's own GraphQL API
 // (www.booking.com/dml/graphql, reviewListFrontend), which answers an
 // anonymous request "Request not supported" and needs the hotel's numeric id,
 // which only the walled page carries. Nothing is loaded, so the extractor

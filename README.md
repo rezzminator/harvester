@@ -38,12 +38,20 @@ The `harvester` executable supports these entry points:
   new session lists, the log directory, conversion and the browser. A row that
   needs action is a warning naming its fix in `hint=`; any warning makes the
   exit code 1, none makes it 0.
+- `harvester doctor --contract [--since RFC3339]` prints the checks that need
+  no network, one `ok|WARN|FAIL {check}: {text} — fix: {fix}` line each: the
+  log folder, the error and warning rows since `--since` (default 24 hours
+  ago) grouped by event, a stale launcher install lock, level files near
+  their cap, then configuration, the binary, the daemon, the gateway, the
+  cache, the search backend in effect, the tools and the output limits. It
+  writes nothing and exits 0 once it ran, 2 when it could not;
+  `plugins/harvester/libexec/doctor` runs it from the installed binary.
 - `harvester config path|show` prints the config path or effective Harvester
   settings, `show` naming the search backend in effect on stderr;
   `harvester version` prints the binary version.
 
-In Claude Code the plugin adds `/harvester:doctor`: it runs the doctor through
-the plugin's launcher, then proves the chat's own connection with one `read`
+In Claude Code the plugin adds `/harvester:doctor`: it runs `libexec/doctor`,
+then the full doctor's search and conversion rows, then proves the chat's own connection with one `read`
 and, when the chat lists `search_web`, one web search, and reports each row,
 every warning with its fix, and what it could not check.
 
@@ -190,7 +198,10 @@ also rechecks a binary replaced during startup. An older proxy accepts a newer
 daemon and never downgrades it, and an older installed build never replaces a
 newer running daemon. When a new version or configuration replaces the daemon,
 the successor takes the socket at once and serves new calls; the calls the
-replaced daemon already took finish on it, for up to 30 minutes.
+replaced daemon already took finish on it, for up to 30 minutes. The daemon
+alone judges whether its configuration is current, read in its own environment:
+a proxy's environment never replaces it, an older proxy's replacement is refused
+until the configuration changes, and `harvester setup` applies a changed environment.
 `harvester setup` refreshes the daemon after setup to apply current
 configuration. `harvester status [--json]` reports the daemon, and
 `harvester stop` drains and stops it.

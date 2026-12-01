@@ -33,6 +33,8 @@ const (
 	substackAnswerTag = "harvester-substack-answer"
 	substackCDNHost   = "substackcdn.com"
 	substackPreloads  = "window._preloads"
+	// substackPreloadsElement is the id of the script element holding the preload JSON.
+	substackPreloadsElement = "preloads-json"
 )
 
 type substackByline struct {
@@ -89,32 +91,36 @@ func keptAnswerGap(site string, count int) string {
 	return fmt.Sprintf("%d kept %s answer(s) could not be replayed and were left out", count, site)
 }
 
-// substackPreload decodes the page's window._preloads JSON; false when the
-// page holds none.
+// substackPreload decodes the page's window._preloads JSON, held either as
+// the JSON.parse string literal of the window._preloads script or, as Substack
+// serves it now, as the script#preloads-json element that script parses; false
+// when the page holds neither.
 func substackPreload(doc *html.Node) (map[string]json.RawMessage, bool) {
-	var literal string
-	var walk func(*html.Node) bool
-	walk = func(node *html.Node) bool {
+	var literal, element string
+	var walk func(*html.Node)
+	walk = func(node *html.Node) {
 		if node.Type == html.ElementNode && node.DataAtom == atom.Script {
 			text := rawText(node)
-			if _, rest, found := strings.Cut(text, substackPreloads); found {
-				if _, rest, found = strings.Cut(rest, "JSON.parse("); found {
+			if nodeAttr(node, "id") == substackPreloadsElement {
+				element = text
+			} else if _, rest, found := strings.Cut(text, substackPreloads); found && literal == "" {
+				if _, rest, found = strings.Cut(rest, "JSON.parse("); found && strings.HasPrefix(strings.TrimSpace(rest), `"`) {
 					if err := json.NewDecoder(strings.NewReader(rest)).Decode(&literal); err != nil {
 						obs.Logger(context.Background()).Warn("harvest: a Substack page's preload is not a JSON string",
 							obs.FieldErr, err.Error())
 					}
-					return true
 				}
 			}
 		}
 		for child := node.FirstChild; child != nil; child = child.NextSibling {
-			if walk(child) {
-				return true
-			}
+			walk(child)
 		}
-		return false
 	}
-	if !walk(doc) || literal == "" {
+	walk(doc)
+	if literal == "" {
+		literal = element
+	}
+	if literal == "" {
 		return nil, false
 	}
 	var preload map[string]json.RawMessage

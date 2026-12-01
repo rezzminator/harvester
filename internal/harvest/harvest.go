@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"html"
 	"log"
 	"net/http"
 	"net/url"
@@ -174,7 +173,7 @@ func (h *Harvester) fetchURLWithPolicy(
 	share, shared := shareDirectLink(source) // a cloud share link fetches its direct form (share_links.go)
 	if !options.Refresh {
 		if shared {
-			// Share URLs were once cached as Jina/direct HTML previews (a Drive
+			// Share URLs were once cached as HTML previews (a Drive
 			// preview shows four pages). Only a cache entry produced by the share
 			// link's download rung can satisfy it now.
 			if body, kind, meta, path, ok := h.cache.loadAny(
@@ -543,59 +542,6 @@ func (h *Harvester) fetchURLWithPolicy(
 			return result
 		}
 	}
-	if !isPrivateURL(source) && guess != kindPDF && partialPage == nil && !originGone {
-		rungs = append(rungs, "jina")
-		target := strings.TrimRight(h.options.JinaURL, "/") + "/" + source
-		// A reader rung speaks to the reader, not the target: its status and
-		// Retry-After are never the site's (noteRungOutcome, retry_after.go).
-		answer := h.jinaRead(withoutRetryAfterNote(ctx), target, options.Refresh)
-		body, status, err := answer.body, answer.status, answer.err
-		lastErrorKind, lastErr = noteRungOutcome(err, lastErr, lastErrorKind)
-		if err == nil && status < 400 && !isChallenge(body, status) && jinaTargetError(body) == 0 {
-			// Jina Reader already returns clean Markdown. Feeding it back into an
-			// HTML converter loses headings and code blocks, so preserve it as the
-			// original HTML-source kind for cache/type semantics.
-			converted, convErr := quoraReaderPage(
-				source,
-				pageText(html.UnescapeString(stripJinaEnvelope(string(body)))),
-			), error(
-				nil,
-			)
-			if convErr == nil && usableContent(converted, kindHTML) && !isBibliographicLanding(converted) &&
-				!sameAsShell(appShellText, converted) && !loaders.readerGateOnly(source, converted) {
-				checked := h.readerPageChecked(ctx, source, converted, answer.headers)
-				checked.checks = joinReasons(checked.checks, answer.stale)
-				stored := checked.withGaps(converted, gaps, loaders)
-				return h.storeResult(source, kindHTML, "jina", stored, int64(len(body)), status, rungs, options)
-			}
-		}
-	}
-	// defuddle.md — a second keyless reader beside Jina (different infra,
-	// different blocks), tried before the legal mirror pivot.
-	if !isPrivateURL(source) && guess != kindPDF && partialPage == nil && !originGone {
-		rungs = append(rungs, "defuddle")
-		target := "https://defuddle.md/" + source
-		body, status, _, err := getBody(withoutRetryAfterNote(ctx), h.client, target, h.userAgent, h.options.MaxBytes)
-		lastErrorKind, lastErr = noteRungOutcome(err, lastErr, lastErrorKind)
-		if err == nil && status < 400 && !isChallenge(body, status) {
-			converted := pageText(html.UnescapeString(stripDefuddleEnvelope(string(body))))
-			longer := contentChars(converted) > lastContentChars || appShellText != ""
-			gate := loaders.readerGateOnly(source, converted) // recorded even for a copy not longer
-			if usableContent(converted, kindHTML) && longer && !isBibliographicLanding(converted) &&
-				!sameAsShell(appShellText, converted) && !gate {
-				return h.storeResult(
-					source,
-					kindHTML,
-					"defuddle-reader",
-					h.readerPageChecked(ctx, source, converted, nil).withGaps(converted, gaps, loaders),
-					int64(len(body)),
-					status,
-					rungs,
-					options,
-				)
-			}
-		}
-	}
 	if !browserFirst {
 		if result, ok := tryBrowser(); ok {
 			return result
@@ -668,7 +614,7 @@ func (h *Harvester) fetchURLWithPolicy(
 		markdown, reason, archiveErr := h.redditArchiveRead(withoutRetryAfterNote(ctx), ask)
 		switch {
 		case archiveErr != nil:
-			obs.Logger(ctx).Warn("harvest: the Reddit archive rung failed",
+			obs.Logger(ctx).Info("harvest: the Reddit archive rung failed",
 				"source", logSource(source), obs.FieldErr, archiveErr.Error())
 			redditArchiveNote = redditArchiveUnread + ": " + archiveErr.Error() + "."
 			redditArchivePublic = redditArchiveUnread + redditArchiveRetry
@@ -878,8 +824,8 @@ func (h *Harvester) fetchURLWithPolicy(
 type keepThinKey struct{}
 
 func isPrivateURL(source string) bool {
-	// Jina's forwarding decision is lexical in the oracle. A public hostname
-	// whose local resolver is unavailable must still be offered to Jina; the
-	// direct/chrome transports perform the stronger DNS-pinned fetch check.
+	// Lexical: a public hostname whose local resolver is unavailable still
+	// reaches the archive rung; the direct/chrome transports perform the
+	// stronger DNS-pinned fetch check.
 	return IsPrivateHost(source)
 }

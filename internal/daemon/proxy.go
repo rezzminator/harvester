@@ -63,16 +63,8 @@ func Proxy(ctx context.Context, runtime config.Runtime, input io.Reader, output,
 		return nil
 	}
 	proxy.ready = func(ctx context.Context) bool {
-		current, err := loadCurrent(runtime)
-		if err != nil {
-			return false
-		}
-		digest, err := identity(current)
-		if err != nil {
-			return false
-		}
-		status, err := Status(ctx, current)
-		return err == nil && sameInstance(status, ensured) && !status.Draining && status.CleanupError == "" && status.ConfigDigest == digest
+		status, err := Status(ctx, runtime)
+		return err == nil && sameInstance(status, ensured) && !status.Draining && status.CleanupError == "" && !status.Stale
 	}
 	if err := proxy.ensureDaemon(ctx); err != nil {
 		proxy.warn("startup failed: %v", err)

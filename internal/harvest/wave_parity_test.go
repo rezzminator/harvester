@@ -45,17 +45,6 @@ func buildMinimalEpub(t *testing.T) []byte {
 	return out
 }
 
-func TestWaveStripDefuddleEnvelope(t *testing.T) {
-	t.Parallel()
-	raw := "---\ntitle: \"T\"\nsource: \"u\"\nword_count: 17\n---\n\nBody line.\n"
-	if got := strings.TrimSpace(stripDefuddleEnvelope(raw)); got != "Body line." {
-		t.Fatalf("stripDefuddleEnvelope=%q", got)
-	}
-	if got := stripDefuddleEnvelope("# Just markdown"); got != "# Just markdown" {
-		t.Fatalf("envelope-less body must pass through, got %q", got)
-	}
-}
-
 // ocrTestConverter is a plain Converter that answers a PDF (a "scan") with
 // the EMPTY-text error, as pythonConverter does, plus an OCR-capable
 // escalation path, mirroring pythonConverter.
@@ -82,9 +71,6 @@ func TestWaveOCREscalationRescuesScannedPDF(t *testing.T) {
 		CacheDir:     t.TempDir(),
 		Client:       &http.Client{Transport: pdfTransport},
 		Chrome:       &http.Client{Transport: pdfTransport},
-		Jina: &http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
-			return response(nil, http.StatusNotFound, "text/plain", ""), nil
-		})},
 		OA: &http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
 			return response(nil, http.StatusNotFound, "application/json", `{}`), nil
 		})},
@@ -138,7 +124,6 @@ func TestWaveStatsWrittenByRealFetch(t *testing.T) {
 		CacheDir:     dir,
 		Client:       client,
 		Chrome:       fixtureTwin(client),
-		Jina:         client,
 		OA:           fixtureTwin(client),
 	})
 	_ = h.Fetch(context.Background(), "10.9999/no-copy")

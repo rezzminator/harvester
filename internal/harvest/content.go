@@ -28,18 +28,14 @@ func (h *Harvester) convertFetchedContent(ctx context.Context, kind, source stri
 // stored. unrendered is what an extractor that knew the page could not load
 // (its API record refused, siteExtraction.unrendered): the fetch ladder names
 // it in whatever a later rung stores (withGaps). nextPage is the page's own
-// next page the pagination guard named (pagination.go) — a generic page's, or
-// a reader's markdown's (readerPage) — carried the same way. listing names
-// the unread later pages of an address naming its own page (pagedListing),
+// next page the pagination guard named (pagination.go), carried the same way.
+// listing names the unread later pages of an address naming its own page
+// (pagedListing),
 // and pager is whether the page showed a pager of that address, which answers
 // whether a next page exists (pagination.go). Non-HTML kinds carry the zero
 // value. stated is the extractor's reader of the stated count of what it could
 // not load (siteExtraction.stated), carried with unrendered. wall is the wall
-// the page's markup shows (pageWall) — a reader page's from the reader's HTML
-// (readerPageChecked) — carried to whatever rung stores the page. checks is
-// what a reader page's own HTML shows beyond its wall: the thread it states
-// above what it carries and a markdown keeping little of its text
-// (readerPageChecked), or why that HTML could not be checked.
+// the page's markup shows (pageWall), carried to whatever rung stores the page.
 type convertedPage struct {
 	extractor         string
 	renderMayComplete bool
@@ -47,8 +43,6 @@ type convertedPage struct {
 	unrendered        string
 	stated            func(content string) string
 	wall              string
-	checks            string
-	landing           string // where a reader page was answered from, when not the page (readerLanding)
 	nextPage          string
 	listing           string
 	pager             bool
@@ -99,22 +93,6 @@ func (page convertedPage) carry(gaps carriedGaps) carriedGaps {
 	return gaps
 }
 
-// readerPage is the convertedPage of a reader rung's markdown of source: its
-// own next page and whether it shows a pager, read from the markdown
-// (markdownContinuation, pagerShown).
-func readerPage(source, markdown string) convertedPage {
-	page, err := url.Parse(source)
-	if err != nil || page.Host == "" {
-		return convertedPage{}
-	}
-	_, targets := markdownLinks(markdown, page)
-	return convertedPage{
-		nextPage: markdownContinuation(markdown, page),
-		listing:  pagedListing(source),
-		pager:    pagerShown(page, targets),
-	}
-}
-
 // withGaps is content as a rung stores it, the fetch's carried gaps joined
 // into its partial marker. A site-API record's gap travels with why the
 // fetch's following failed (budget.note), so a page that shows only what the
@@ -124,7 +102,7 @@ func readerPage(source, markdown string) convertedPage {
 // its site's pagination follows it: discourse.go, forum_topic.go); with no
 // next page named, an address naming its own page whose pager no rung saw
 // names its unread later pages (pagedListing). page is the conversion content
-// came from (readerPage for a reader rung's markdown); a gap content already
+// came from; a gap content already
 // names is not repeated. A wall the page or an earlier rung showed
 // is named unless an API record built the page (siteAPI). A permanent move of
 // the page (gaps.moved) is a note line under the partial marker
@@ -152,8 +130,8 @@ func (page convertedPage) withGaps(content string, gaps carriedGaps, budget *loa
 			reason = joinReasons(reason, stated)
 		}
 	}
-	// a wall the stored page or an earlier rung showed, and where the page was answered from (landing.go)
-	for _, wall := range []string{page.wall, gaps.wall, page.checks, page.landing, gaps.redirect} {
+	// a wall the stored page or an earlier rung showed, and where the page was redirected (landing.go)
+	for _, wall := range []string{page.wall, gaps.wall, gaps.redirect} {
 		if wall != "" && !page.siteAPI && !strings.Contains(reason, wall) {
 			reason = joinReasons(reason, wall)
 		}

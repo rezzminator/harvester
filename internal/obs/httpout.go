@@ -90,18 +90,21 @@ func (tripper *outboundTripper) RoundTrip(request *http.Request) (*http.Response
 	if ordinal, set := ctx.Value(retryKey{}).(int); set && ordinal > 0 {
 		attrs = append(attrs, slog.Int("retries", ordinal))
 	}
-	level := slog.LevelInfo
+	// A remote's refusal, error status or timeout is the outside world's answer, which the caller
+	// reports: INFO; an answered request serves debugging alone: DEBUG, as is a failure the caller
+	// renders as its answer (Presence).
+	level := slog.LevelDebug
 	switch {
 	case err != nil:
-		level = slog.LevelError
+		level = slog.LevelInfo
 		if marked, _ := ctx.Value(presenceKey{}).(bool); marked {
-			level = slog.LevelWarn
+			level = slog.LevelDebug
 		}
 		attrs = append(attrs, slog.String(FieldErr, requestErrorText(err)))
 	case response != nil:
 		attrs = append(attrs, slog.Int("status", response.StatusCode), slog.Int64("bytes", response.ContentLength))
 		if response.StatusCode >= http.StatusBadRequest {
-			level = slog.LevelWarn
+			level = slog.LevelInfo
 		}
 	}
 	Logger(Component(ctx, compHTTPOut)).LogAttrs(ctx, level, "http.out.request", attrs...)

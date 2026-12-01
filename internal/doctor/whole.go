@@ -21,6 +21,7 @@ import (
 	"github.com/rezzminator/harvester/internal/harvestmcp"
 	"github.com/rezzminator/harvester/internal/paths"
 	"github.com/rezzminator/harvester/internal/searxng"
+	"golang.org/x/sys/unix"
 )
 
 // The seams tests replace; production reads the real binary, daemon and Docker.
@@ -34,12 +35,15 @@ var (
 // stableLink is the stable link the plugin's launcher publishes,
 // {HARVESTER_HOME:-$HOME/.local/share/harvester}/bin/harvester, as
 // plugins/harvester/libexec/harvester spells it.
-func stableLink(home string) string {
-	root := os.Getenv("HARVESTER_HOME")
-	if root == "" {
-		root = filepath.Join(home, ".local", "share", "harvester")
+func stableLink(home string) string { return filepath.Join(installRoot(home), "bin", "harvester") }
+
+// installRoot is where the plugin's launcher installs release binaries and takes its .install.lock:
+// {HARVESTER_HOME:-$HOME/.local/share/harvester}.
+func installRoot(home string) string {
+	if root := os.Getenv("HARVESTER_HOME"); root != "" {
+		return root
 	}
-	return filepath.Join(root, "bin", "harvester")
+	return filepath.Join(home, ".local", "share", "harvester")
 }
 
 func printBinaryDoctor(stdout io.Writer, runtime config.Runtime) int {
@@ -88,16 +92,18 @@ func printDaemonDoctor(ctx context.Context, stdout io.Writer, runtime config.Run
 	case status.Version != runtime.Version:
 		fmt.Fprintf(stdout, "%s this_binary=%s hint=run harvester setup; it replaces the daemon with this binary's\n", row, runtime.Version)
 		return 1
+	case status.Stale:
+		fmt.Fprintf(stdout, "%s stale=true hint=its configuration changed or cannot be read; read daemon.log in the log folder, fix %s, then run harvester setup\n",
+			row, runtime.Config.Path)
+		return 1
 	}
 	fmt.Fprintln(stdout, row)
 	return 0
 }
 
-// printSearchDoctor prints search in full: the backend in effect and where it
-// comes from, Docker and the managed container when the managed backend
-// applies or was opted out of, and one live JSON search. unhealthy skips
-// the JSON search when the health row already found the origin down.
-func printSearchDoctor(ctx context.Context, stdout io.Writer, home string, search config.HarvesterSearch, backend searxng.Backend, unhealthy bool) int {
+// printSearchSourceDoctor prints the search backend in effect and where it comes from, read from config
+// and the managed record alone.
+func printSearchSourceDoctor(stdout io.Writer, home string, backend searxng.Backend) int {
 	warnings := 0
 	switch backend.Source {
 	case searxng.SourceOperator:
@@ -113,6 +119,15 @@ func printSearchDoctor(ctx context.Context, stdout io.Writer, home string, searc
 	default:
 		fmt.Fprintf(stdout, "doctor: search source=%s detail=%s\n", backend.Source, backend.Detail)
 	}
+	return warnings
+}
+
+// printSearchDoctor prints search in full: the backend in effect and where it
+// comes from, Docker and the managed container when the managed backend
+// applies or was opted out of, and one live JSON search. unhealthy skips
+// the JSON search when the health row already found the origin down.
+func printSearchDoctor(ctx context.Context, stdout io.Writer, home string, search config.HarvesterSearch, backend searxng.Backend, unhealthy bool) int {
+	warnings := printSearchSourceDoctor(stdout, home, backend)
 	wanted := searxng.Wanted(search)
 	if wanted || backend.Source == searxng.SourceOptOut {
 		warnings += printSearchDockerDoctor(ctx, stdout, home, wanted, backend.Record)
@@ -213,19 +228,10 @@ func printToolsDoctor(stdout io.Writer, home string, harvester config.HarvesterC
 
 func printLogsDoctor(stdout io.Writer, home string) int {
 	dir := paths.LogDir(home)
-	info, err := os.Stat(dir)
+	err := logDirState(dir)
 	if errors.Is(err, fs.ErrNotExist) {
 		fmt.Fprintf(stdout, "doctor: logs dir=%s absent (the first log write creates it)\n", dir)
 		return 0
-	}
-	if err == nil && !info.IsDir() {
-		err = errors.New("not a directory")
-	}
-	if err == nil {
-		var probe *os.File
-		if probe, err = os.CreateTemp(dir, ".doctor-write-*"); err == nil {
-			err = errors.Join(probe.Close(), os.Remove(probe.Name()))
-		}
 	}
 	if err != nil {
 		fmt.Fprintf(stdout, "doctor: logs dir=%s writable=false error=%v hint=make %s writable by this user, or set %s to a writable directory\n",
@@ -234,4 +240,17 @@ func printLogsDoctor(stdout io.Writer, home string) int {
 	}
 	fmt.Fprintf(stdout, "doctor: logs dir=%s writable=true\n", dir)
 	return 0
+}
+
+// logDirState says whether dir exists as a directory this user may write, writing nothing:
+// fs.ErrNotExist when absent, else the error naming why it cannot take a row.
+func logDirState(dir string) error {
+	info, err := os.Stat(dir)
+	if err != nil {
+		return err
+	}
+	if !info.IsDir() {
+		return errors.New("not a directory")
+	}
+	return unix.Access(dir, unix.W_OK)
 }

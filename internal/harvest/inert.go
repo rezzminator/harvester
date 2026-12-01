@@ -3,6 +3,7 @@ package harvest
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"sort"
 	"strings"
 
@@ -259,9 +260,10 @@ func jsonLDTexts(ctx context.Context, doc *html.Node, surface func([]string) boo
 			strings.EqualFold(strings.TrimSpace(nodeAttr(node, "type")), "application/ld+json") {
 			if node.FirstChild != nil {
 				var value any
-				if err := json.Unmarshal([]byte(node.FirstChild.Data), &value); err != nil {
+				if err := json.Unmarshal(jsonControlEscaped(node.FirstChild.Data), &value); err != nil {
+					// the page's own broken markup: an outcome of the site, never the operator's to fix
 					obs.Logger(ctx).
-						Warn("harvest: JSON-LD island is not valid JSON; skipped", obs.FieldErr, err.Error())
+						Debug("harvest: JSON-LD island is not valid JSON; skipped", obs.FieldErr, err.Error())
 				} else {
 					collect(value)
 				}
@@ -274,4 +276,28 @@ func jsonLDTexts(ctx context.Context, doc *html.Node, surface func([]string) boo
 	}
 	walk(doc)
 	return texts
+}
+
+// jsonControlEscaped is text with every raw control character inside a JSON
+// string escaped, as a browser's lenient JSON-LD reader accepts it and
+// encoding/json does not; outside strings text is unchanged.
+func jsonControlEscaped(text string) []byte {
+	out := make([]byte, 0, len(text))
+	inString, escaped := false, false
+	for i := 0; i < len(text); i++ {
+		c := text[i]
+		switch {
+		case inString && escaped:
+			escaped = false
+		case inString && c == '\\':
+			escaped = true
+		case c == '"':
+			inString = !inString
+		case inString && c < 0x20:
+			out = append(out, fmt.Sprintf("\\u%04x", c)...)
+			continue
+		}
+		out = append(out, c)
+	}
+	return out
 }

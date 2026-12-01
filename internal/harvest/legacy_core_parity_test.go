@@ -115,7 +115,6 @@ func TestLegacyRefreshBypassesNegativeCache(t *testing.T) {
 			CacheDir:  t.TempDir(),
 			Client:    client(),
 			Chrome:    client(),
-			Jina:      client(),
 			OA:        client(),
 			Converter: &fakeConverter{},
 		},

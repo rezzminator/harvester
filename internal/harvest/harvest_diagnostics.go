@@ -42,17 +42,6 @@ func titleGuessResult(source, echoed string) Result {
 	}
 }
 
-// noteRungOutcome is a reader rung's failure bookkeeping (Jina, defuddle.md):
-// a transport error names its kind, a genuine answer keeps the prior error.
-// A reader never reports the target's HTTP status — its own 429 or 502 is
-// the reader's answer, not the site's — so lastStatus is never its to set.
-func noteRungOutcome(err, lastErr error, lastErrorKind string) (string, error) {
-	if err != nil {
-		return errorKind(err), err
-	}
-	return lastErrorKind, lastErr
-}
-
 // converterNote appends what a static rung's converter answered to message,
 // fills kind when nothing more specific already claimed it, and returns the
 // converter's error the note quotes for the published failure. A failure (F12)

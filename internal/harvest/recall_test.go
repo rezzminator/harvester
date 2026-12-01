@@ -209,9 +209,10 @@ func TestAMarkerNeverPassesForContent(t *testing.T) {
 		})
 		h := pageHarvester(t, catalogPage(), &fullDOMSpy{Converter: thin, full: failingFullDOM}, browserOff())
 		result := h.Fetch(context.Background(), "https://guide.example.test/birds")
-		if result.Error == "" && result.Method == rungDirect {
-			t.Fatalf("a thin extraction passed the 500-char floor on its marker: %d chars, partial=%q",
-				contentChars(result.Content), result.Partial)
+		const short = "a short page (406 characters) no other rung read more of: it may be a script shell or a wall"
+		if result.Error == "" && !strings.Contains(result.Partial, short) {
+			t.Fatalf("a thin extraction passed the 500-char floor on its marker: %d chars, partial=%q, want %q named",
+				contentChars(result.Content), result.Partial, short)
 		}
 	})
 }
@@ -396,7 +397,6 @@ func TestAPageCannotFlagItselfPartial(t *testing.T) {
 	wall := "<html>checking your browser</html>"
 	for _, door := range []struct{ name, contentType, method string }{
 		{"the marker's words opening a plain-text document", "text/plain; charset=utf-8", "plain-text"},
-		{"the marker's words opening a reader's markdown", "", "jina"},
 	} {
 		t.Run(door.name, func(t *testing.T) {
 			serve := func(contentType string) roundTripFunc {
@@ -411,7 +411,6 @@ func TestAPageCannotFlagItselfPartial(t *testing.T) {
 				CacheDir:    t.TempDir(),
 				Client:      &http.Client{Transport: serve(door.contentType)},
 				Chrome:      &http.Client{Transport: serve(door.contentType)},
-				Jina:        &http.Client{Transport: canonicalReader(serve("text/plain"))},
 				OA:          &http.Client{Transport: serve("")},
 				Converter:   &browserSpyConverter{},
 				BrowserRung: browserOff(),

@@ -238,17 +238,84 @@ func TestEnsureRejectsDifferentConfigAndRefreshesEffectiveRoots(t *testing.T) {
 	if _, err := Ensure(t.Context(), other); err == nil || !strings.Contains(err.Error(), "configuration mismatch") {
 		t.Fatalf("config mismatch=%v", err)
 	}
-	t.Setenv("HARVESTER_PYTHON_ROOT", filepath.Join(runtime.Paths.Home, "different-python"))
-	changed, err := Ensure(t.Context(), runtime)
-	if err != nil || changed.PID == first.PID {
-		t.Fatalf("effective root change reused worker: %+v %v", changed, err)
+	// Clients whose environments differ share the one daemon, each in turn: when each judged the
+	// daemon by a digest of its own environment, they replaced each other's daemon without end.
+	for _, client := range []struct{ python, cache string }{
+		{filepath.Join(runtime.Paths.Home, "different-python"), os.Getenv("XDG_CACHE_HOME")},
+		{"", filepath.Join(runtime.Paths.Home, "different-cache")},
+		{"", os.Getenv("XDG_CACHE_HOME")},
+		{filepath.Join(runtime.Paths.Home, "different-python"), filepath.Join(runtime.Paths.Home, "different-cache")},
+	} {
+		t.Setenv("HARVESTER_PYTHON_ROOT", client.python)
+		t.Setenv("XDG_CACHE_HOME", client.cache)
+		served, err := Ensure(t.Context(), runtime)
+		if err != nil || served.PID != first.PID {
+			t.Fatalf("client python=%q cache=%q: daemon PID=%d err=%v, want the running daemon %d", client.python, client.cache, served.PID, err, first.PID)
+		}
 	}
+	// harvester setup's Refresh applies a changed environment.
 	if err := Refresh(t.Context(), runtime); err != nil {
 		t.Fatal(err)
 	}
 	refreshed, err := Status(t.Context(), runtime)
-	if err != nil || refreshed.PID == changed.PID {
+	if err != nil || refreshed.PID == first.PID {
 		t.Fatalf("explicit refresh reused daemon: %+v %v", refreshed, err)
+	}
+}
+
+// A client of an older build judges the daemon by a digest its own build encodes, so it never
+// matches a newer daemon's and asks a handoff on every probe. The daemon refuses such a handoff
+// while it is current and accepts it once the configuration on disk changed.
+func TestDaemonRefusesAHandoffWhileCurrent(t *testing.T) {
+	for _, row := range []struct {
+		name, mode string
+		edit       string // the configuration written after the daemon started, "" for none
+		wantErr    string
+	}{
+		{"legacy handoff to a current daemon", "handoff", "", "daemon refused drain: HTTP 409"},
+		{"handoff naming no mode to a current daemon", "", "", "daemon refused drain: HTTP 409"},
+		{"legacy handoff after a config change", "handoff", `{"search":{"enabled":false},"output":{"maxInlineChars":1234}}`, ""},
+		{"legacy handoff after the config turned unreadable", "handoff", `{not json`, ""},
+		{"replace to a current daemon", stopReplace, "", ""},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			runtime := daemonFixture(t)
+			first, err := Ensure(t.Context(), runtime)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if first.Stale {
+				t.Fatalf("fresh daemon reports stale: %+v", first)
+			}
+			if row.edit != "" {
+				if err := os.WriteFile(runtime.Config.Path, []byte(row.edit), 0o600); err != nil {
+					t.Fatal(err)
+				}
+				stale, err := Status(t.Context(), runtime)
+				if err != nil || !stale.Stale {
+					t.Fatalf("after a config change status=%+v err=%v, want stale", stale, err)
+				}
+				first = stale
+			}
+			err = requestStop(t.Context(), runtime, first, row.mode)
+			got := ""
+			if err != nil {
+				got = err.Error()
+			}
+			if got != row.wantErr {
+				t.Fatalf("stop mode=%q error = %q, want %q", row.mode, got, row.wantErr)
+			}
+			after, err := Status(t.Context(), runtime)
+			if row.wantErr != "" {
+				if err != nil || after.PID != first.PID || after.Draining {
+					t.Fatalf("refused handoff left status=%+v err=%v, want daemon %d serving", after, err, first.PID)
+				}
+				return
+			}
+			if err == nil && after.PID == first.PID && !after.Draining {
+				t.Fatalf("accepted handoff left daemon %d serving: %+v", first.PID, after)
+			}
+		})
 	}
 }
 
@@ -550,6 +617,7 @@ func TestConcurrentEnsureUpgradeJoinsReplacementWithoutStoppingIt(t *testing.T) 
 						t.Fatal(err)
 					}
 				}
+				old.Stale = change == "config"
 				currentRuntime, err := loadCurrent(runtime)
 				if err != nil {
 					t.Fatal(err)
@@ -562,6 +630,7 @@ func TestConcurrentEnsureUpgradeJoinsReplacementWithoutStoppingIt(t *testing.T) 
 				replacement.PID++
 				replacement.Started = time.Now().UTC()
 				replacement.ConfigDigest = desiredDigest
+				replacement.Stale = false
 				if change == "version" {
 					replacement.Version = "test-v2"
 				}

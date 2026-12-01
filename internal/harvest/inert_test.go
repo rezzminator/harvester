@@ -62,7 +62,7 @@ func inertSkippingConverter() Converter {
 // pageHarvester serves page at every direct/chrome request (a sibling path
 // that cannot exist is a 404, as on a real server-rendered site, and so is a
 // Reddit loader or "Continue this thread" request: the fixture page holds no
-// answer to one) and answers every reader rung with a 404.
+// answer to one).
 func pageHarvester(t *testing.T, page string, converter Converter, browserRung *bool) *Harvester {
 	t.Helper()
 	site := roundTripFunc(func(request *http.Request) (*http.Response, error) {
@@ -84,7 +84,6 @@ func pageHarvester(t *testing.T, page string, converter Converter, browserRung *
 		CacheDir:    t.TempDir(),
 		Client:      &http.Client{Transport: site},
 		Chrome:      &http.Client{Transport: site},
-		Jina:        &http.Client{Transport: missing},
 		OA:          &http.Client{Transport: missing},
 		Converter:   converter,
 		BrowserRung: browserRung,
@@ -118,13 +117,14 @@ func TestDeferredTemplateContentReachesTheConverter(t *testing.T) {
 // one page: a UI-stub template stays inert, a <noscript> repeating what the
 // page already shows stays inert, a declarative shadow root is always
 // rendered, deferred content is surfaced once, and a JSON-LD articleBody the
-// page does not show joins the body.
+// page does not show joins the body, read the way a browser reads it even
+// with a raw line break inside its string.
 func TestInertUnwrapSurfacesOnlyUnseenDeferredContent(t *testing.T) {
 	t.Parallel()
 	visible := strings.Repeat("the rendered story names the harbour, the ferry and the lighthouse keeper ", 4)
 	deferred := strings.Repeat("a deferred chapter about tides, charts and night crossings of the bay ", 4)
 	island := strings.Repeat("an island only chapter about storms, beacons and rescue boats on the coast ", 4)
-	page := `<html><head><script type="application/ld+json">{"@type":"Article","articleBody":"` + island + `"}</script>` +
+	page := `<html><head><script type="application/ld+json">{"@type":"Article","articleBody":"` + island + "\n\t" + `"}</script>` +
 		`<script type="application/ld+json">{not json</script></head><body>` +
 		`<article><p>` + visible + `</p></article>` +
 		`<template id="stub"><span>Copy link</span></template>` +
