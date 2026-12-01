@@ -153,7 +153,7 @@ func withRetryAfterText(text, value string) string {
 }
 
 // withoutRetryAfterNote is ctx for a rung that speaks to a reader or an
-// archive instead of the target (Jina, defuddle.md, Wayback): their own rate
+// archive instead of the target (Wayback): its own rate
 // limits are never recorded as the site's wait.
 func withoutRetryAfterNote(ctx context.Context) context.Context {
 	return context.WithValue(ctx, retryAfterKey{}, (*retryAfterNote)(nil))

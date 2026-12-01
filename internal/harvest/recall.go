@@ -90,7 +90,7 @@ const landingThinGap = "a bibliographic landing page (abstract and metadata): no
 // marker defused: text that opens with partialMarkerPrefix gets its ">"
 // escaped, so it reads as the page wrote it and is never read back as the
 // harvester's flag. Every door converted text enters by passes it through:
-// withPartial, convertFetchedDocument, the reader rungs and the OCR rescues.
+// withPartial, convertFetchedDocument and the OCR rescues.
 func pageText(content string) string {
 	trimmed := strings.TrimLeft(content, " \t\r\n")
 	if !strings.HasPrefix(trimmed, partialMarkerPrefix) {

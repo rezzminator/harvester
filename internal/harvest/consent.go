@@ -3,9 +3,12 @@ package harvest
 import (
 	"bytes"
 	"context"
+	"errors"
+	"io"
 	"regexp"
 
 	"golang.org/x/net/html"
+	"golang.org/x/net/html/atom"
 
 	"github.com/rezzminator/harvester/internal/obs"
 )
@@ -31,12 +34,8 @@ func withoutConsentMarkup(body []byte) []byte {
 	}
 	root, err := html.Parse(bytes.NewReader(body))
 	if err != nil {
-		obs.Logger(context.Background()).Warn(
-			"harvest: consent markup kept, the page did not parse",
-			obs.FieldErr,
-			err.Error(),
-		)
-		return body
+		// html.Parse refuses a page nested past its 512-element open stack, as real pages are
+		return withoutConsentTokens(body)
 	}
 	var drop []*html.Node
 	var walk func(*html.Node)
@@ -66,6 +65,62 @@ func withoutConsentMarkup(body []byte) []byte {
 		return body
 	}
 	return out.Bytes()
+}
+
+// withoutConsentTokens is withoutConsentMarkup over the token stream, which has
+// no depth limit: a consent container's start tag and everything up to its
+// matching end tag are left out (a void one alone), every other token kept
+// byte for byte. A container left open at the end, or a stream the tokenizer
+// refuses, returns body unchanged.
+func withoutConsentTokens(body []byte) []byte {
+	tokens := html.NewTokenizer(bytes.NewReader(body))
+	var out bytes.Buffer
+	open, depth := "", 0 // the dropped container's tag, and how many of it are open
+	for {
+		kind := tokens.Next()
+		if kind == html.ErrorToken {
+			if err := tokens.Err(); !errors.Is(err, io.EOF) {
+				obs.Logger(context.Background()).Warn("harvest: consent markup kept, the page did not parse",
+					obs.FieldErr, err.Error())
+				return body
+			}
+			if open != "" {
+				return body
+			}
+			return out.Bytes()
+		}
+		raw := append([]byte(nil), tokens.Raw()...)
+		if open != "" {
+			if kind == html.StartTagToken || kind == html.EndTagToken {
+				if name, _ := tokens.TagName(); string(name) == open && kind == html.StartTagToken {
+					depth++
+				} else if string(name) == open {
+					depth--
+				}
+				if depth == 0 {
+					open = ""
+				}
+			}
+			continue
+		}
+		if kind == html.StartTagToken || kind == html.SelfClosingTagToken {
+			token := tokens.Token()
+			if consentContainer(&html.Node{Type: html.ElementNode, Data: token.Data, Attr: token.Attr}) {
+				if kind == html.StartTagToken && !voidElements[token.DataAtom] {
+					open, depth = token.Data, 1
+				}
+				continue
+			}
+		}
+		out.Write(raw)
+	}
+}
+
+// voidElements are the HTML elements that never take an end tag.
+var voidElements = map[atom.Atom]bool{
+	atom.Area: true, atom.Base: true, atom.Br: true, atom.Col: true, atom.Embed: true, atom.Hr: true,
+	atom.Img: true, atom.Input: true, atom.Link: true, atom.Meta: true, atom.Source: true, atom.Track: true,
+	atom.Wbr: true,
 }
 
 func consentContainer(node *html.Node) bool {

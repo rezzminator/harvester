@@ -81,8 +81,7 @@ type retrieveRequest struct {
 //   - PolicyPage: the page ladder (fetchURLWithPolicy), unchanged.
 //   - PolicyFile: direct → Chrome impersonation → the Wayback raw copy (id_)
 //     → browser download (browserFileRung: the browser's download, or the
-//     navigation's own response body; headless only). Reader rungs never
-//     run: they return text, not bytes.
+//     navigation's own response body; headless only).
 //   - PolicyGateway: direct → Chrome → headless browser, for the scholarly
 //     providers and the DOI mirror.
 //

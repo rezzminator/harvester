@@ -83,7 +83,6 @@ func TestDOIWithNoOpenCopyAnywhereReadsAsNoOpenCopy(t *testing.T) {
 		CacheDir:         t.TempDir(),
 		Client:           client,
 		Chrome:           fixtureTwin(client),
-		Jina:             client,
 		OA:               fixtureTwin(client),
 		Converter:        &fakeConverter{},
 		ContactEmail:     "qa@example.test",

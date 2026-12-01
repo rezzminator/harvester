@@ -31,10 +31,6 @@ func appShellFixture() string {
 	return b.String()
 }
 
-// renderedEventsMarkdown is what a JS-rendering reader returns for /events:
-// the route's own content, which the static shell never contained.
-const renderedEventsMarkdown = "Title: Events · Example Club\n\nURL Source: https://club.example.test/events\n\nMarkdown Content:\n# Events\n\nUpcoming events · 3 upcoming\n\n[Wed 16 Sep — Example Club Amsterdam · Meetup · 5 hosts · 13 speakers](https://club.example.test/e/AMS-Sep16)\n\n[Mon 21 Sep — Example Club Barcelona · Summit Edition · 3 speakers](https://club.example.test/e/BCN-Sep21)\n\n[Tue 22 Sep — Example Club Berlin · Meetup · 3 speakers](https://club.example.test/e/BER-Sep22)\n"
-
 // tagStripConverter stands in for trafilatura: it drops script/style/noscript
 // bodies and tags, the way a real HTML extractor reduces the shell to its
 // explainer prose.
@@ -51,27 +47,16 @@ func tagStripConverter() Converter {
 }
 
 // shellSite serves the app shell for EVERY path on the app host (the SPA
-// catch-all) and answers defuddle.md with the shell's own prose, the way a
-// non-rendering reader does. Jina gets its own transport per test.
-func shellSite(t *testing.T, jina http.RoundTripper, browser *browserSpyConverter) *Harvester {
+// catch-all).
+func shellSite(t *testing.T, browser *browserSpyConverter) *Harvester {
 	t.Helper()
 	shell := appShellFixture()
 	site := roundTripFunc(func(request *http.Request) (*http.Response, error) {
-		if request.URL.Host == "defuddle.md" {
-			prose := "---\ntitle: Example Club\n---\n" + strings.Repeat(
-				"Example Club is the web application that runs a volunteer community. Organizers and members use it to plan and run meetups, hackdays and conferences across several cities. ",
-				6,
-			)
-			return response(request, http.StatusOK, "text/markdown", prose), nil
-		}
 		return response(request, http.StatusOK, "text/html", shell), nil
 	})
 	missing := roundTripFunc(func(request *http.Request) (*http.Response, error) {
 		return response(request, http.StatusNotFound, "application/json", `{}`), nil
 	})
-	if jina == nil {
-		jina = missing
-	}
 	converter := tagStripConverter()
 	rung := browserOff()
 	if browser != nil {
@@ -83,7 +68,6 @@ func shellSite(t *testing.T, jina http.RoundTripper, browser *browserSpyConverte
 		CacheDir:    t.TempDir(),
 		Client:      &http.Client{Transport: site},
 		Chrome:      &http.Client{Transport: site},
-		Jina:        &http.Client{Transport: jina},
 		OA:          &http.Client{Transport: missing},
 		Converter:   converter,
 		BrowserRung: rung,
@@ -102,41 +86,11 @@ func cachedArtifacts(t *testing.T, root string) []string {
 	return artifacts
 }
 
-// TestAppShellEscalatesToRenderingReader pins the live defect seen on a
-// Vite + React community site: a client-rendered route whose static shell clears the thin-page
-// floor was stored as the page itself at the direct rung. The shell must
-// escalate, and the rendering reader's route content must win.
-func TestAppShellEscalatesToRenderingReader(t *testing.T) {
+// TestAppShellWithNoRendererNamesTheShell: with no renderer available, the
+// failure names the app shell and the enable path, and nothing is cached.
+func TestAppShellWithNoRendererNamesTheShell(t *testing.T) {
 	t.Parallel()
-	jina := roundTripFunc(func(request *http.Request) (*http.Response, error) {
-		return response(request, http.StatusOK, "text/plain", renderedEventsMarkdown), nil
-	})
-	h := shellSite(t, jina, nil)
-	result := h.Fetch(context.Background(), "https://club.example.test/events")
-	if result.Error != "" {
-		t.Fatalf("app shell route failed instead of escalating to the rendering reader: %#v", result)
-	}
-	if result.Method != "jina" {
-		t.Fatalf(
-			"app shell accepted at rung %q instead of escalating to jina: rungs=%v content=%.200q",
-			result.Method,
-			result.Rungs,
-			result.Content,
-		)
-	}
-	if !strings.Contains(result.Content, "Amsterdam") {
-		t.Fatalf("rendered route content missing: %.300q", result.Content)
-	}
-}
-
-// TestAppShellNeverLaunderedThroughNonRenderingReader pins the second door:
-// defuddle.md re-serves the shell's prose with frontmatter padding, which
-// is LONGER than what the direct rung extracted — length must not launder a
-// shell into content. With no renderer available, the failure names the app
-// shell and the enable path, and nothing is cached.
-func TestAppShellNeverLaunderedThroughNonRenderingReader(t *testing.T) {
-	t.Parallel()
-	h := shellSite(t, nil, nil)
+	h := shellSite(t, nil)
 	result := h.Fetch(context.Background(), "https://club.example.test/events")
 	if result.Error == "" {
 		t.Fatalf(
@@ -158,8 +112,7 @@ func TestAppShellNeverLaunderedThroughNonRenderingReader(t *testing.T) {
 	}
 }
 
-// TestAppShellBrowserRenderWins pins the browser rung's door: with jina
-// missing, a real-browser render carrying the route's content is accepted.
+// TestAppShellBrowserRenderWins pins the browser rung's door: a real-browser render carrying the route's content is accepted.
 func TestAppShellBrowserRenderWins(t *testing.T) {
 	t.Parallel()
 	rendered := `<html><body><div id="root"><h1>Events</h1>` + strings.Repeat(
@@ -167,7 +120,7 @@ func TestAppShellBrowserRenderWins(t *testing.T) {
 		6,
 	) + `</div></body></html>`
 	spy := &browserSpyConverter{html: rendered, status: http.StatusOK}
-	h := shellSite(t, nil, spy)
+	h := shellSite(t, spy)
 	result := h.Fetch(context.Background(), "https://club.example.test/events")
 	if result.Error != "" || result.Method != "browser-chrome" {
 		t.Fatalf("browser render of the app route not accepted: method=%q err=%q", result.Method, result.Error)
@@ -182,7 +135,7 @@ func TestAppShellBrowserRenderWins(t *testing.T) {
 func TestAppShellBrowserRenderOfShellIsRejected(t *testing.T) {
 	t.Parallel()
 	spy := &browserSpyConverter{html: appShellFixture(), status: http.StatusOK}
-	h := shellSite(t, nil, spy)
+	h := shellSite(t, spy)
 	result := h.Fetch(context.Background(), "https://club.example.test/events")
 	if result.Error == "" {
 		t.Fatalf("browser render of the bare shell accepted as content (method %q)", result.Method)
@@ -223,7 +176,6 @@ func TestServerRenderedPageWithBundleIsNotAShell(t *testing.T) {
 		CacheDir:    t.TempDir(),
 		Client:      &http.Client{Transport: site},
 		Chrome:      &http.Client{Transport: site},
-		Jina:        &http.Client{Transport: missing},
 		OA:          &http.Client{Transport: missing},
 		Converter:   tagStripConverter(),
 		BrowserRung: browserOff(),
@@ -254,7 +206,6 @@ func TestPlainPageIsNeverProbed(t *testing.T) {
 		CacheDir:    t.TempDir(),
 		Client:      &http.Client{Transport: site},
 		Chrome:      &http.Client{Transport: site},
-		Jina:        &http.Client{Transport: site},
 		OA:          &http.Client{Transport: site},
 		Converter:   tagStripConverter(),
 		BrowserRung: browserOff(),
@@ -310,14 +261,10 @@ func TestAppShellWaybackSnapshotOfShellIsRejected(t *testing.T) {
 		}
 		return response(request, http.StatusNotFound, "application/json", `{}`), nil
 	})
-	missing := roundTripFunc(func(request *http.Request) (*http.Response, error) {
-		return response(request, http.StatusNotFound, "application/json", `{}`), nil
-	})
 	h := mustNew(t, Options{
 		CacheDir:    t.TempDir(),
 		Client:      &http.Client{Transport: site},
 		Chrome:      &http.Client{Transport: site},
-		Jina:        &http.Client{Transport: missing},
 		OA:          &http.Client{Transport: archive},
 		Converter:   tagStripConverter(),
 		BrowserRung: browserOff(),
@@ -360,9 +307,6 @@ func TestAppShellProbeSendsTheProvenanceReferer(t *testing.T) {
 		}
 		return response(request, http.StatusOK, "text/html", shell), nil
 	})
-	jina := roundTripFunc(func(request *http.Request) (*http.Response, error) {
-		return response(request, http.StatusOK, "text/plain", renderedEventsMarkdown), nil
-	})
 	missing := roundTripFunc(func(request *http.Request) (*http.Response, error) {
 		return response(request, http.StatusNotFound, "application/json", `{}`), nil
 	})
@@ -370,7 +314,6 @@ func TestAppShellProbeSendsTheProvenanceReferer(t *testing.T) {
 		CacheDir:    t.TempDir(),
 		Client:      &http.Client{Transport: site},
 		Chrome:      &http.Client{Transport: site},
-		Jina:        &http.Client{Transport: jina},
 		OA:          &http.Client{Transport: missing},
 		Converter:   tagStripConverter(),
 		BrowserRung: browserOff(),
@@ -379,7 +322,7 @@ func TestAppShellProbeSendsTheProvenanceReferer(t *testing.T) {
 	if len(probeReferer) == 0 || probeReferer[0] != ProvenanceReferer {
 		t.Fatalf("app-shell probe Referer = %q, want %q", probeReferer, ProvenanceReferer)
 	}
-	if result.Error != "" || result.Method != "jina" {
+	if result.ErrorKind != "app_shell" {
 		t.Fatalf("shell on a Referer-gated host was not detected: method=%q rungs=%v error=%q",
 			result.Method, result.Rungs, result.Error)
 	}

@@ -139,7 +139,7 @@ func (budget *loaderBudget) gateOnly(wall, converted string) bool {
 	return true
 }
 
-// readerGateOnly reports whether markdown, a reader rung's copy of source,
+// readerGateOnly reports whether markdown, an archive copy of source,
 // is the site's sign-up wall in place of the page (linkedInSignUpWall), and
 // records it on budget so the fetch's failure names the wall.
 func (budget *loaderBudget) readerGateOnly(source, markdown string) bool {

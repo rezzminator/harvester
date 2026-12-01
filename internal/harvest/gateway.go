@@ -16,7 +16,7 @@ import (
 // The fetch gateway: the ONE function every harvester HTTP egress goes through.
 //
 // Before this existed there were two parallel transport paths. The generic web
-// ladder (harvest.go) reached direct → chrome → jina → defuddle → browser and
+// ladder (harvest.go) reached direct → chrome → browser and
 // could therefore pass a JS/bot wall; the scholarly provider path (providerGet)
 // reached a single plain client and could not, so a provider whose record page
 // sat behind a challenge failed with a bare 403 that read like the source

@@ -24,7 +24,6 @@ func TestLegacyUnresolvedBotChallengeIsNeverCached(t *testing.T) {
 		CacheDir:     t.TempDir(),
 		Client:       &http.Client{Transport: wallTransport},
 		Chrome:       &http.Client{Transport: wallTransport},
-		Jina:         &http.Client{Transport: missingTransport},
 		OA:           &http.Client{Transport: missingTransport},
 		Converter: legacyConverterFunc(
 			func(_ context.Context, _, _ string, raw []byte) (string, error) { return string(raw), nil },
@@ -33,7 +32,7 @@ func TestLegacyUnresolvedBotChallengeIsNeverCached(t *testing.T) {
 	})
 	result := h.Fetch(context.Background(), "https://blocked.example.test/article")
 	if result.Error == "" || !strings.Contains(strings.ToLower(result.Error), "challenge") ||
-		!strings.Contains(result.Error, "Rungs tried: direct, chrome-impersonation, jina, defuddle, wayback") {
+		!strings.Contains(result.Error, "Rungs tried: direct, chrome-impersonation, wayback") {
 		t.Fatalf("unresolved challenge receipt=%#v", result)
 	}
 	var artifacts []string
@@ -63,7 +62,7 @@ func TestLegacyUnresolvedBotChallengeIsNeverCached(t *testing.T) {
 // ordinary successful "html" result at the direct rung. Per
 // the retired Python dispatch.py's html rescue ladder (`git show
 // 4edf9c5^:harvester/src/harvester/dispatch.py`), a Cloudflare 403 must escalate
-// through chrome-impersonation, then jina, then defuddle, then wayback, and
+// through chrome-impersonation, then wayback, and
 // only report a
 // named challenge failure — never a cached success — once every rung is
 // exhausted.
@@ -86,7 +85,6 @@ func TestCloudflare403BlockPageEscalatesInsteadOfCachingSuccess(t *testing.T) {
 		CacheDir: t.TempDir(),
 		Client:   &http.Client{Transport: wallTransport},
 		Chrome:   &http.Client{Transport: wallTransport},
-		Jina:     &http.Client{Transport: missingTransport},
 		OA:       &http.Client{Transport: missingTransport},
 		Converter: legacyConverterFunc(
 			func(_ context.Context, _, _ string, raw []byte) (string, error) { return string(raw), nil },
@@ -100,7 +98,7 @@ func TestCloudflare403BlockPageEscalatesInsteadOfCachingSuccess(t *testing.T) {
 	if !result.Challenge || !strings.Contains(strings.ToLower(result.Error), "challenge") {
 		t.Fatalf("Cloudflare 403 block page not classified as a challenge failure: %#v", result)
 	}
-	if !strings.Contains(result.Error, "Rungs tried: direct, chrome-impersonation, jina, defuddle, wayback") {
+	if !strings.Contains(result.Error, "Rungs tried: direct, chrome-impersonation, wayback") {
 		t.Fatalf("Cloudflare 403 block page did not escalate the full rung ladder: %#v", result)
 	}
 	var artifacts []string
@@ -204,7 +202,6 @@ func TestLegacyCitationPDFMetaRescueCachesThePublisherSource(t *testing.T) {
 		CacheDir: t.TempDir(),
 		Client:   &http.Client{Transport: documentTransport},
 		Chrome:   &http.Client{Transport: documentTransport},
-		Jina:     &http.Client{Transport: missingTransport},
 		OA:       &http.Client{Transport: missingTransport},
 		Converter: legacyConverterFunc(func(_ context.Context, kind, _ string, _ []byte) (string, error) {
 			if kind == "pdf" {
@@ -215,7 +212,7 @@ func TestLegacyCitationPDFMetaRescueCachesThePublisherSource(t *testing.T) {
 		BrowserRung: browserOff(),
 	})
 	first := h.Fetch(context.Background(), publisher)
-	wantRungs := "direct,chrome-impersonation,jina,defuddle,oa:citation_pdf_url"
+	wantRungs := "direct,chrome-impersonation,oa:citation_pdf_url"
 	if first.Error != "" || first.Source != publisher || strings.Join(first.Rungs, ",") != wantRungs {
 		t.Fatalf("citation PDF rescue=%#v want rungs=%s", first, wantRungs)
 	}
@@ -252,15 +249,11 @@ func TestLegacySelfReferentialOACandidateCannotRecurse(t *testing.T) {
 	wallTransport := roundTripFunc(func(request *http.Request) (*http.Response, error) {
 		return response(request, http.StatusForbidden, "text/html", "<html>checking your browser</html>"), nil
 	})
-	missingTransport := roundTripFunc(func(request *http.Request) (*http.Response, error) {
-		return response(request, http.StatusNotFound, "application/json", `{}`), nil
-	})
 	h := mustNew(t, Options{
 		ContactEmail: "test@example.org", // unpaywall is gated on an operator email
 		CacheDir:     t.TempDir(),
 		Client:       &http.Client{Transport: wallTransport},
 		Chrome:       &http.Client{Transport: wallTransport},
-		Jina:         &http.Client{Transport: missingTransport},
 		OA:           &http.Client{Transport: oaTransport},
 		Converter: legacyConverterFunc(
 			func(_ context.Context, _, _ string, raw []byte) (string, error) { return string(raw), nil },
@@ -384,7 +377,6 @@ func TestForumWallPhrasesNeedCorroboration(t *testing.T) {
 				CacheDir: t.TempDir(),
 				Client:   &http.Client{Transport: wallTransport},
 				Chrome:   &http.Client{Transport: wallTransport},
-				Jina:     &http.Client{Transport: wallTransport},
 				OA:       &http.Client{Transport: missingTransport},
 				Converter: legacyConverterFunc(
 					func(_ context.Context, _, _ string, raw []byte) (string, error) { return string(raw), nil },
@@ -448,7 +440,6 @@ func TestDirectRungSendsProvenanceReferer(t *testing.T) {
 		CacheDir: t.TempDir(),
 		Client:   &http.Client{Transport: direct},
 		Chrome:   &http.Client{Transport: missingTransport},
-		Jina:     &http.Client{Transport: missingTransport},
 		OA:       &http.Client{Transport: missingTransport},
 		Converter: legacyConverterFunc(
 			func(_ context.Context, _, _ string, raw []byte) (string, error) { return string(raw), nil },

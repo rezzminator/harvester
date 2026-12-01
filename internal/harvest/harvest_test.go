@@ -52,7 +52,7 @@ func (c *fakeConverter) Convert(_ context.Context, kind, source string, body []b
 	return "converted:" + source, nil
 }
 
-func TestFetchLadderDirectChromeJinaAndPrivateSkip(t *testing.T) {
+func TestFetchLadderDirectChromeAndPrivateSkip(t *testing.T) {
 	t.Parallel()
 	cacheDir := t.TempDir()
 	converter := &fakeConverter{}
@@ -62,25 +62,16 @@ func TestFetchLadderDirectChromeJinaAndPrivateSkip(t *testing.T) {
 	chrome := &recordingTransport{respond: func(r *http.Request) (*http.Response, error) {
 		return response(r, http.StatusForbidden, "text/html", "<html><body>checking your browser</body></html>"), nil
 	}}
-	jina := &recordingTransport{respond: func(r *http.Request) (*http.Response, error) {
-		if !strings.HasPrefix(r.URL.String(), "https://r.jina.ai/") {
-			return nil, errors.New("unexpected jina URL")
-		}
-		return response(r, http.StatusOK, "text/plain", strings.Repeat("rich article text ", 60)), nil
-	}}
 	h := mustNew(t, Options{
 		CacheDir:  cacheDir,
 		Client:    &http.Client{Transport: direct},
 		Chrome:    &http.Client{Transport: chrome},
-		Jina:      &http.Client{Transport: jina},
 		Converter: converter,
 	})
 	got := h.Fetch(context.Background(), "https://example.test/article")
-	if got.Error != "" {
-		t.Fatalf("Fetch() error = %q", got.Error)
-	}
-	if got.Method != "jina" || len(got.Rungs) != 3 {
-		t.Fatalf("ladder result = method %q rungs %#v, want jina after three rungs", got.Method, got.Rungs)
+	if got.Error == "" || got.Method != "" || strings.Join(got.Rungs, ",") != "direct,chrome-impersonation,wayback" {
+		t.Fatalf("ladder result = method %q rungs %#v error %q, want the walled page unread after direct, Chrome and Wayback",
+			got.Method, got.Rungs, got.Error)
 	}
 	if converter.calls != 2 {
 		t.Fatalf("converter calls = %d, want direct and Chrome conversion only", converter.calls)
@@ -95,7 +86,6 @@ func TestFetchLadderDirectChromeJinaAndPrivateSkip(t *testing.T) {
 			CacheDir:  t.TempDir(),
 			Client:    &http.Client{Transport: private},
 			Chrome:    &http.Client{Transport: private},
-			Jina:      &http.Client{Transport: private},
 			Converter: converter,
 		},
 	)
@@ -278,7 +268,7 @@ func TestCacheKeyUsesSHA1Suffix(t *testing.T) {
 	}
 }
 
-func TestExtensionlessSniffedKindCachesAndJinaEnvelopeIsStripped(t *testing.T) {
+func TestExtensionlessSniffedKindCaches(t *testing.T) {
 	t.Parallel()
 	var calls int
 	pdfTransport := roundTripFunc(func(r *http.Request) (*http.Response, error) {
@@ -301,26 +291,6 @@ func TestExtensionlessSniffedKindCachesAndJinaEnvelopeIsStripped(t *testing.T) {
 	second := h.Fetch(context.Background(), "https://example.test/download")
 	if second.Error != "" || second.CacheStatus != "hit" || calls != 1 {
 		t.Fatalf("sniffed cache = %#v calls=%d", second, calls)
-	}
-
-	direct := roundTripFunc(func(r *http.Request) (*http.Response, error) {
-		return response(r, http.StatusForbidden, "text/html", "checking your browser"), nil
-	})
-	jina := roundTripFunc(func(r *http.Request) (*http.Response, error) {
-		return response(r, http.StatusOK, "text/plain", "Title: T\nMarkdown Content:\n# Body\ntext"), nil
-	})
-	h = mustNew(
-		t,
-		Options{
-			CacheDir: t.TempDir(),
-			Client:   &http.Client{Transport: direct},
-			Chrome:   &http.Client{Transport: direct},
-			Jina:     &http.Client{Transport: canonicalReader(jina)},
-		},
-	)
-	got := h.Fetch(context.Background(), "https://example.test/page")
-	if got.Error != "" || got.Kind != "html" || got.Content != "# Body\ntext" {
-		t.Fatalf("Jina envelope = %#v", got)
 	}
 }
 
@@ -350,10 +320,10 @@ func TestGoogleDriveFileViewFetchesCompleteDownloadInsteadOfPreviewHTML(t *testi
 	if _, err := h.cache.save(
 		source,
 		"html",
-		"jina",
+		"wayback",
 		strings.Repeat("Drive preview page 1 through page 4 only\n", 20),
 		0,
-		[]string{"direct", "chrome-impersonation", "jina"},
+		[]string{"direct", "chrome-impersonation", "wayback"},
 		nil,
 	); err != nil {
 		t.Fatal(err)
@@ -483,7 +453,6 @@ func TestRedirectAndMetadataInjectionAreBlocked(t *testing.T) {
 			CacheDir:  t.TempDir(),
 			Client:    &http.Client{Transport: tr},
 			Chrome:    &http.Client{Transport: tr},
-			Jina:      &http.Client{Transport: tr},
 			Converter: &fakeConverter{},
 		},
 	)

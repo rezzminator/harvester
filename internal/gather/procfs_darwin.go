@@ -3,9 +3,14 @@
 package gather
 
 import (
+	"errors"
 	"fmt"
 	"golang.org/x/sys/unix"
+	"io/fs"
+	"path/filepath"
 	"sort"
+	"strings"
+	"syscall"
 )
 
 type DarwinProcFS struct{}
@@ -59,4 +64,25 @@ func (proc *DarwinProcFS) Executable(pid int) (string, error) {
 		return "", fmt.Errorf("decode executable for %d: %w", pid, err)
 	}
 	return path, nil
+}
+
+func procExecutablePath(buffer []byte) (string, error) {
+	if len(buffer) < 5 {
+		return "", fmt.Errorf("short kern.procargs2 executable buffer: %d bytes", len(buffer))
+	}
+	path, _, found := strings.Cut(string(buffer[4:]), "\x00")
+	if !found || !filepath.IsAbs(path) {
+		return "", fmt.Errorf("invalid kern.procargs2 executable path %q", path)
+	}
+	return filepath.Clean(path), nil
+}
+
+func processReadError(pid int, readErr, probeErr error) error {
+	if pid > 0 && errors.Is(probeErr, syscall.ESRCH) {
+		return fmt.Errorf("process %d disappeared: %w", pid, fs.ErrNotExist)
+	}
+	if probeErr != nil && !errors.Is(probeErr, syscall.EPERM) {
+		return errors.Join(readErr, fmt.Errorf("probe process %d existence: %w", pid, probeErr))
+	}
+	return readErr
 }

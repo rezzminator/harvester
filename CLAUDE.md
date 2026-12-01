@@ -20,10 +20,10 @@ Where Vocabulary or Runtime disagrees with the code on a path, command or conven
 - stdio proxy: `harvester mcp`, forwarding to daemon with session recovery and uncertain-delivery errors · `internal/daemon/proxy.go`
 - managed search: the harvester's own SearXNG container `harvester-searxng`, created on a pinned image or adopted as found, when search is on, `search.managed` is not false and neither `search.searxngURL` nor `search.braveApiKey` is set; its facts live in `{state}/search/managed.json`, never in configuration · `internal/searxng/`
 - setup: conversion provisioning, managed search and external gateway login service · `internal/setup/`
-- doctor: binary, daemon, configuration, gateway, cache, search, output, tools, logs and conversion health rows; exit 1 on any warning · `internal/doctor/`
+- doctor: binary, daemon, configuration, gateway, cache, search, output, tools, logs and conversion health rows, exit 1 on any warning; its contract mode adds log-row, launcher-lock and level-file checks, read-only: it writes nothing, starts no daemon and dials only harvester's own socket and gateway port · `internal/doctor/`, `plugins/harvester/libexec/doctor`
 - testjail: isolated process homes and environment for test packages · `internal/testjail/`
 - install count: `harvester mcp`'s anonymous once-per-UTC-day ping, its `{state}/install-id` and `{state}/install-ping-day` files and opt-outs `$HARVESTER_INSTALL_PING_OFFLINE`, `$DO_NOT_TRACK` · `internal/installping/`
-- plugin: the installable manifests, launcher, release checksums and Claude Code commands · `plugins/harvester/`
+- plugin: the installable manifests, launcher, doctor script, release checksums and Claude Code commands · `plugins/harvester/`
 - marketplace: the Claude Code and Codex plugin listings · `.claude-plugin/marketplace.json`, `.agents/plugins/marketplace.json`
 - launcher: installs a checksum-verified versioned binary under `${HARVESTER_HOME:-$HOME/.local/share/harvester}` and maintains `{HARVESTER_HOME}/bin/harvester` · `plugins/harvester/libexec/harvester`
 - release: version and checksum gates, reproducible assets · `scripts/release-check.sh`, `scripts/build-release.sh`
@@ -39,6 +39,7 @@ Where Vocabulary or Runtime disagrees with the code on a path, command or conven
 - Every daemon start ensures managed search beside the socket, never delaying it; a backend turning ready changes the daemon's identity, so the next call any stdio proxy makes replaces it and sessions started after list `search_web`, while running sessions keep their tools; a boot check that finds the recorded container silent keeps its ready record (`KeepReady`).
 - `harvester setup [--offline]` provisions conversion, then readies managed search (`--offline` never pulls; without Docker, one row and no exit-code change), then starts daemon; `external.enabled` also installs its login service and opens the authenticated gateway in that process.
 - `harvester doctor [--json] [--skip-conversion]` prints the health rows; `harvester config show` names the search backend in effect on stderr.
+- `harvester doctor --contract [--since RFC3339]` prints one `{ok|WARN|FAIL} {check}: {text}[ — fix: {fix}]` line per check, the format `/harvester:doctor` parses, counting log rows from `--since` (default 24 hours ago); exit 0 once it ran, 2 when it could not; `plugins/harvester/libexec/doctor` execs it from the plugin version's installed binary, or prints one `FAIL binary` line when that binary is missing.
 - `harvester status [--json]` reports pid, version, uptime, endpoint and gateway state; `harvester stop` drains daemon.
 - Release inputs: `scripts/release-check.sh`; checksum reproduction: `scripts/release-check.sh --release`.
 - Build assets and refresh the launcher's checksum manifest: `scripts/build-release.sh --write-sums`.

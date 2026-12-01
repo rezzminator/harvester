@@ -94,7 +94,6 @@ func TestReviewOCRBackendFailureNeverRendersAsEmptyPDF(t *testing.T) {
 		CacheDir:     t.TempDir(),
 		Client:       &http.Client{Transport: pdfTransport},
 		Chrome:       &http.Client{Transport: pdfTransport},
-		Jina:         &http.Client{Transport: missing},
 		OA:           &http.Client{Transport: missing},
 		Converter:    ocrBrokenConverter{},
 	})
@@ -123,7 +122,6 @@ func TestReviewExhaustedDOIReceiptNamesOnlyQueriedSources(t *testing.T) {
 			CacheDir:     t.TempDir(),
 			Client:       &http.Client{Transport: missing},
 			Chrome:       &http.Client{Transport: missing},
-			Jina:         &http.Client{Transport: missing},
 			OA:           &http.Client{Transport: missing},
 		})
 	}

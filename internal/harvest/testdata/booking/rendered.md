@@ -1,8 +1,3 @@
-Title: Hotel Example Bosquet, Paris (updated prices 2027)
-
-URL Source: https://www.booking.com/hotel/fr/hotelexamplebosquet.html
-
-Markdown Content:
 [Skip to main content](https://www.booking.com/hotel/fr/hotelexamplebosquet.html#basiclayout)
 
 USD

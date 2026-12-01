@@ -1,4 +1,18 @@
 // Package doctor reports the standalone harvester's health.
+//
+// Entry points:
+//   - Run: `harvester doctor [--json] [--skip-conversion]`, every row in full, the network ones too.
+//   - Contract: `harvester doctor --contract [--since RFC3339]`, the plugin doctor contract's lines,
+//     read-only and offline, run by plugins/harvester/libexec/doctor and /harvester:doctor.
+//
+// Files:
+//   - contract.go: the contract mode, its base checks over log rows, locks and level-file sizes, and
+//     harvester's event table.
+//   - config_checks.go: retired environment variables and the external gateway's port.
+//   - harvest.go: the cache, search health and the conversion environment's rows.
+//   - harvest_unnamed_checks.go: conversion checks no named row reports.
+//   - runner_propagation.go: the conversion check's pinned runner and browser smoke.
+//   - whole.go: the binary, daemon, search in full, output, tools and log folder rows.
 package doctor
 
 import (
@@ -35,7 +49,7 @@ func Run(args []string, stdout, stderr io.Writer, runtime config.Runtime) int {
 		return 2
 	}
 	var rows bytes.Buffer
-	fmt.Fprintf(&rows, "doctor: config harvester path=%s exists=%t\n", runtime.Config.Path, runtime.Config.Harvester.Exists)
+	fmt.Fprintln(&rows, "doctor: config "+configRow(runtime))
 	ctx, harvester, home := context.Background(), runtime.Config.Harvester, runtime.Paths.Home
 	warnings := printHarvesterConfigDoctor(&rows, runtime)
 	warnings += printBinaryDoctor(&rows, runtime)
@@ -72,4 +86,9 @@ func Run(args []string, stdout, stderr io.Writer, runtime config.Runtime) int {
 		return 1
 	}
 	return 0
+}
+
+// configRow names the harvester config file in effect and whether it exists.
+func configRow(runtime config.Runtime) string {
+	return fmt.Sprintf("harvester path=%s exists=%t", runtime.Config.Path, runtime.Config.Harvester.Exists)
 }

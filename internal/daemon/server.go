@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -143,11 +144,7 @@ func serve(ctx context.Context, runtime config.Runtime, drainWindow, handoffWind
 				return fmt.Errorf("daemon unsafe cleanup; see %s: %s", paths.DaemonLog(runtime.Paths.Home), status.CleanupError)
 			}
 			if err == nil && !status.Draining {
-				digest, digestErr := identity(runtime)
-				if digestErr != nil {
-					return digestErr
-				}
-				if status.ConfigPath != runtime.Config.Path || status.ConfigDigest != digest || status.Version != runtime.Version {
+				if status.ConfigPath != runtime.Config.Path || status.Stale || status.Version != runtime.Version {
 					return fmt.Errorf("existing daemon configuration/version differs; run harvester setup to refresh it")
 				}
 				return nil
@@ -260,6 +257,29 @@ func serve(ctx context.Context, runtime config.Runtime, drainWindow, handoffWind
 		stopSearch()
 		<-searchDone
 	}()
+	// stale is the one judgement of this daemon's identity: the configuration on disk, read in this
+	// daemon's own environment. A client's digest, encoded by its build in its environment, made two
+	// clients differing in either replace each other's daemon without end.
+	// staleFailing holds a failing streak of the check, so every /healthz probe of it logs one row, not one each.
+	var staleFailing atomic.Bool
+	stale := func(ctx context.Context) bool {
+		current, err := loadCurrent(runtime)
+		if err != nil {
+			if !staleFailing.Swap(true) {
+				obs.Logger(ctx).Warn("harvester daemon cannot reload its configuration; it reports itself stale", obs.FieldErr, err.Error(), "path", runtime.Config.Path)
+			}
+			return true
+		}
+		latest, err := identity(current)
+		if err != nil {
+			if !staleFailing.Swap(true) {
+				obs.Logger(ctx).Warn("harvester daemon cannot compute its identity; it reports itself stale", obs.FieldErr, err.Error())
+			}
+			return true
+		}
+		staleFailing.Store(false)
+		return latest != digest
+	}
 	status := StatusInfo{Service: serviceMarker, PID: os.Getpid(), Version: runtime.Version, Started: time.Now().UTC(), Endpoint: socket, Gateway: runtime.Config.Harvester.External.Enabled, ConfigPath: runtime.Config.Path, ConfigDigest: digest}
 	mux := http.NewServeMux()
 	mux.HandleFunc("/healthz", func(w http.ResponseWriter, r *http.Request) {
@@ -267,8 +287,10 @@ func serve(ctx context.Context, runtime config.Runtime, drainWindow, handoffWind
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 			return
 		}
+		isStale := stale(r.Context())
 		gate.Lock()
 		snapshot := status
+		snapshot.Stale = isStale
 		snapshot.UptimeSeconds = time.Since(status.Started).Seconds()
 		snapshot.Draining = gate.draining
 		gate.Unlock()
@@ -287,6 +309,11 @@ func serve(ctx context.Context, runtime config.Runtime, drainWindow, handoffWind
 			http.Error(w, "expected daemon instance required", http.StatusBadRequest)
 			return
 		}
+		mode := r.URL.Query().Get("mode")
+		if mode != stopShutdown && mode != stopReplace && !stale(r.Context()) {
+			http.Error(w, "daemon is current: a handoff asked on the client's own digest is refused", http.StatusConflict)
+			return
+		}
 		gate.Lock()
 		if !sameInstance(expected, status) {
 			gate.Unlock()
@@ -294,7 +321,7 @@ func serve(ctx context.Context, runtime config.Runtime, drainWindow, handoffWind
 			return
 		}
 		if !gate.draining {
-			handoff = r.URL.Query().Get("mode") != stopShutdown
+			handoff = mode != stopShutdown
 		}
 		gate.draining = true
 		gate.Unlock()

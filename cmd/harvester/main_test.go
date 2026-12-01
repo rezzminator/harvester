@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
+	"io/fs"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -155,6 +157,20 @@ func TestVersionAndConfigPathDoNotRequireValidConfiguration(t *testing.T) {
 		if stdout.Len() == 0 {
 			t.Fatalf("%v empty output", args)
 		}
+	}
+	// The contract doctor reports the broken configuration as a line and writes no log row.
+	logs := filepath.Join(home, "logs")
+	t.Setenv(paths.EnvPluginLogDir, logs)
+	var stdout, stderr bytes.Buffer
+	if code := run(context.Background(), []string{"doctor", "--contract"}, strings.NewReader(""), &stdout, &stderr); code != 0 {
+		t.Fatalf("doctor --contract code=%d stderr=%s", code, &stderr)
+	}
+	lines := strings.Split(strings.TrimSuffix(stdout.String(), "\n"), "\n")
+	if want := "FAIL config: parse config " + path + " at byte 1: invalid character 'b' looking for beginning of value — fix: correct " + path; lines[len(lines)-1] != want {
+		t.Fatalf("last line %q, want %q", lines[len(lines)-1], want)
+	}
+	if _, err := os.Stat(logs); !errors.Is(err, fs.ErrNotExist) || lines[0] != "ok log-dir: "+filepath.Join(logs, "harvester")+" absent: no rows yet" {
+		t.Fatalf("log folder stat error %v, first line %q: the contract doctor wrote a log row", err, lines[0])
 	}
 }
 

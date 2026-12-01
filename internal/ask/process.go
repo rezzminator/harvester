@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"os"
 	"strconv"
 	"strings"
@@ -72,7 +73,11 @@ func (runner processEngine) Run(parent context.Context, input AskInput) (_ AskRe
 		if logged == nil {
 			logged = returnErr
 		}
-		obs.Logger(parent).Warn("ask.failed", "engine", name, "timeout_ms", timeout.Milliseconds(), obs.FieldDur, clock.Real.Now().Sub(asked).Milliseconds(), obs.FieldErr, logged.Error())
+		level := slog.LevelWarn
+		if errors.Is(returnErr, context.DeadlineExceeded) || errors.Is(returnErr, context.Canceled) {
+			level = slog.LevelInfo // the engine's own slowness or the caller's cancel, returned to the caller
+		}
+		obs.Logger(parent).Log(parent, level, "ask.failed", "engine", name, "timeout_ms", timeout.Milliseconds(), obs.FieldDur, clock.Real.Now().Sub(asked).Milliseconds(), obs.FieldErr, logged.Error())
 	}()
 	prompt, err := BuildPrompt(input)
 	if err != nil {

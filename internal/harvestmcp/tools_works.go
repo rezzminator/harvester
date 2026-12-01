@@ -103,7 +103,8 @@ func (service *Service) SearchLiterature(ctx context.Context, input FindInput) (
 	sources := make([]FindSource, 0, len(found.Sources))
 	for _, source := range found.Sources {
 		if source.Status != harvest.SourceAnswered {
-			log.Warn(
+			// a source's refusal or timeout is the outside world's answer, returned in the result
+			log.Info(
 				"harvester.search_literature.source",
 				"source",
 				source.Name,

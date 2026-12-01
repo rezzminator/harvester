@@ -249,7 +249,7 @@ func TestReplacementLetsTheAdmittedCallFinish(t *testing.T) {
 	for _, row := range []struct {
 		name       string
 		window     time.Duration
-		olderProxy bool // the replacement's stop names no mode, as an older proxy's does
+		olderProxy bool // the replacement's stop names no mode, as an older proxy's does, to a stale daemon
 		gateway    bool // the external gateway is on, a register admitted before the replacement
 		want       string
 		wantExit   string
@@ -373,6 +373,9 @@ func TestReplacementLetsTheAdmittedCallFinish(t *testing.T) {
 					t.Fatalf("held register was not admitted: %+v err=%v, want 100 Continue", continued, err)
 				}
 			}
+			if err := os.WriteFile(cfg.Config.Path, []byte(replacementConfig), 0o600); err != nil {
+				t.Fatal(err)
+			}
 			if row.olderProxy {
 				replaced, err := Status(t.Context(), cfg)
 				if err != nil {
@@ -381,8 +384,6 @@ func TestReplacementLetsTheAdmittedCallFinish(t *testing.T) {
 				if err := requestStop(t.Context(), cfg, replaced, ""); err != nil {
 					t.Fatalf("older proxy's stop: %v", err)
 				}
-			} else if err := os.WriteFile(cfg.Config.Path, []byte(replacementConfig), 0o600); err != nil {
-				t.Fatal(err)
 			}
 			successor, err := Ensure(t.Context(), cfg)
 			if err != nil || successor.PID == os.Getpid() {

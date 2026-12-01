@@ -43,7 +43,6 @@ func TestCallerHeadersReachTheWorkLandingOnly(t *testing.T) {
 		CacheDir:  t.TempDir(),
 		Client:    &http.Client{Transport: web},
 		Chrome:    &http.Client{Transport: web},
-		Jina:      &http.Client{Transport: web},
 		OA:        &http.Client{Transport: web},
 		Converter: &fakeConverter{},
 	})

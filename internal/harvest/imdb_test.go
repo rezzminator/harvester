@@ -189,26 +189,34 @@ func TestIMDbReviewsNotServedNameTheGap(t *testing.T) {
 	}
 }
 
-// TestIMDbReviewsUnloadedFallThroughNamed: when the API refuses the first
-// page, the page is not rendered from nothing: it falls through to the reader
-// rung's copy (the few featured reviews, as the reader serves it live), and
-// the artifact is partial with the unread review list named.
+// TestIMDbReviewsUnloadedFallThroughNamed: when IMDb's review API refuses the
+// title's list, the extractor renders nothing and the page falls through to
+// the browser rung's render of it, the unloaded review list named in its
+// partial marker.
 func TestIMDbReviewsUnloadedFallThroughNamed(t *testing.T) {
 	t.Parallel()
 	site := newIMDbSite(t)
 	site.status[""] = http.StatusForbidden
 	h := site.harvester(t)
-	featured := "Title: An Example Film\n\nURL Source: " + imdbURL + "\n\nMarkdown Content:\n## An Example Film\n\n" +
-		"Featured reviews\n\n#### [A placeholder featured headline](" + imdbURL + "?featured=rw9000001)\n\n" +
-		strings.Repeat("A placeholder featured review sentence. ", 30)
-	h.jina = &http.Client{Transport: roundTripFunc(func(request *http.Request) (*http.Response, error) {
-		return response(request, http.StatusOK, "text/plain; charset=utf-8", featured), nil
-	})}
+	featured := "## An Example Film\n\nFeatured reviews\n\n#### [A placeholder featured headline](" + imdbURL +
+		"?featured=rw9000001)\n\n" + strings.Repeat("A placeholder featured review sentence. ", 30)
+	h.options.Converter = &browserSpyConverter{
+		html:   "<html><head><title>An Example Film</title></head><body><p>title page</p></body></html>",
+		status: http.StatusOK,
+		convertFn: func(_ context.Context, _, _ string, body []byte) (string, error) {
+			if !strings.Contains(string(body), "<p>title page</p>") {
+				return "", nil // the WAF challenge carries no text
+			}
+			return featured, nil
+		},
+	}
+	h.settings.browser = true
 	result := h.FetchWithOptions(context.Background(), imdbURL, FetchOptions{Refresh: true})
-	if result.Error != "" || !strings.Contains(result.Content, "A placeholder featured headline") ||
+	if result.Error != "" || result.Method != "browser-chrome" ||
+		!strings.Contains(result.Content, "A placeholder featured headline") ||
 		strings.Contains(result.Content, "**Replies:**") {
-		t.Fatalf("the page did not fall through to the reader's copy: error=%q\n%.1500s", result.Error,
-			result.Content)
+		t.Fatalf("the page did not fall through to the browser's render: method=%q error=%q\n%.1500s",
+			result.Method, result.Error, result.Content)
 	}
 	if !strings.Contains(result.Partial, "imdb reviews: the title's review list was not loaded") {
 		t.Fatalf("the unloaded review list is not named: partial=%q", result.Partial)

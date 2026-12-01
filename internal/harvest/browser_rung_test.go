@@ -77,22 +77,21 @@ func wallHarvester(t *testing.T, converter Converter, browserRung *bool) *Harves
 		CacheDir:    t.TempDir(),
 		Client:      &http.Client{Transport: wall},
 		Chrome:      &http.Client{Transport: wall},
-		Jina:        &http.Client{Transport: missing},
 		OA:          &http.Client{Transport: missing},
 		Converter:   converter,
 		BrowserRung: browserRung,
 	})
 }
 
-// TestBrowserRungSitsBetweenDefuddleAndWayback pins the R6 placement: with the
+// TestBrowserRungSitsBetweenChromeAndWayback pins the R6 placement: with the
 // gate ON and every earlier rung failing, the trace reads direct,
-// chrome-impersonation, jina, defuddle, browser, wayback.
-func TestBrowserRungSitsBetweenDefuddleAndWayback(t *testing.T) {
+// chrome-impersonation, browser, wayback.
+func TestBrowserRungSitsBetweenChromeAndWayback(t *testing.T) {
 	t.Parallel()
 	spy := &browserSpyConverter{err: errors.New("browser unavailable")}
 	h := wallHarvester(t, spy, browserOn())
 	result := h.Fetch(context.Background(), "https://blocked.example.test/article")
-	want := "direct,chrome-impersonation,jina,defuddle,browser,wayback"
+	want := "direct,chrome-impersonation,browser,wayback"
 	if strings.Join(result.Rungs, ",") != want {
 		t.Fatalf("rungs=%v, want %s", result.Rungs, want)
 	}
@@ -239,7 +238,6 @@ func browserHarvester(t *testing.T, converter Converter) *Harvester {
 		CacheDir:    t.TempDir(),
 		Client:      missing,
 		Chrome:      nonChallengeTransport(),
-		Jina:        missing,
 		OA:          nonChallengeTransport(),
 		Converter:   converter,
 		BrowserRung: browserOn(),
@@ -321,7 +319,7 @@ func TestBrowserPolicyDenialIsNotAnOutage(t *testing.T) {
 func TestBrowserConverterAnswerReachesTheFailure(t *testing.T) {
 	t.Parallel()
 	const source = "https://blocked.example.test/article"
-	const rungs = " Rungs tried: direct, chrome-impersonation, jina, defuddle, browser, wayback."
+	const rungs = " Rungs tried: direct, chrome-impersonation, browser, wayback."
 	rendered := "<html><body><h1>Recovered article</h1>" + strings.Repeat(
 		"real rendered evidence ",
 		100,
@@ -338,11 +336,11 @@ func TestBrowserConverterAnswerReachesTheFailure(t *testing.T) {
 		})
 		return mustNew(t, Options{
 			CacheDir: t.TempDir(), Client: &http.Client{Transport: refused}, Chrome: &http.Client{Transport: refused},
-			Jina: &http.Client{Transport: missing}, OA: &http.Client{Transport: missing},
+			OA:        &http.Client{Transport: missing},
 			Converter: converter, BrowserRung: browserOn(),
 		})
 	}
-	const publicRungs = " Rungs tried: direct, chrome-impersonation, jina, defuddle, browser, wayback."
+	const publicRungs = " Rungs tried: direct, chrome-impersonation, browser, wayback."
 	const publicNext = " Find another copy at another URL (search_web, when configured) and read it with read (urls), " +
 		"or with search_literature and read (publications) if it is a scholarly work."
 	// The browser beat the wall, so the lead is the static rungs' status, never the challenge.
@@ -428,36 +426,6 @@ func TestBrowserThinRenderIsNeverStored(t *testing.T) {
 	result := h.Fetch(context.Background(), "https://blocked.example.test/article")
 	if result.Error == "" || result.Method == "browser-chrome" {
 		t.Fatalf("a thin browser render was stored as content: %#v", result)
-	}
-}
-
-// TestJinaTransportFailureKeepsTheEarlierStatus pins the pre-existing defect
-// the wave review flagged out-of-scope (now ordered fixed): getBody returns
-// status=0 on every transport-error path, so an unconditional
-// lastStatus=status in the jina rung clobbers a genuine earlier 403 and the
-// receipt reports HTTPStatus 0.
-func TestJinaTransportFailureKeepsTheEarlierStatus(t *testing.T) {
-	t.Parallel()
-	wall := roundTripFunc(func(request *http.Request) (*http.Response, error) {
-		return response(request, http.StatusForbidden, "text/html", "<html>checking your browser</html>"), nil
-	})
-	dead := roundTripFunc(func(_ *http.Request) (*http.Response, error) {
-		return nil, fmt.Errorf("fixture connection reset")
-	})
-	h := mustNew(t, Options{
-		CacheDir: t.TempDir(),
-		Client:   &http.Client{Transport: wall},
-		Chrome:   &http.Client{Transport: wall},
-		Jina:     &http.Client{Transport: dead},
-		OA:       nonChallengeTransport(),
-		Converter: legacyConverterFunc(
-			func(context.Context, string, string, []byte) (string, error) { return "", nil },
-		),
-		BrowserRung: browserOff(),
-	})
-	result := h.Fetch(context.Background(), "https://blocked.example.test/article")
-	if result.HTTPStatus != http.StatusForbidden {
-		t.Fatalf("HTTPStatus=%d, want the wall's 403 (jina's failed transport must not clobber it)", result.HTTPStatus)
 	}
 }
 

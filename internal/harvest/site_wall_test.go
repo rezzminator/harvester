@@ -57,7 +57,6 @@ func TestAWallIsNeverStoredAsAMarkupExtractorsContent(t *testing.T) {
 				CacheDir:    t.TempDir(),
 				Client:      &http.Client{Transport: wall},
 				Chrome:      &http.Client{Transport: wall},
-				Jina:        &http.Client{Transport: missing},
 				OA:          &http.Client{Transport: missing},
 				Converter:   converter,
 				BrowserRung: browserOff(),

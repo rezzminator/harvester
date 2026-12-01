@@ -25,8 +25,15 @@ const (
 )
 
 func substackSite(t *testing.T) *socialSite {
+	return substackSiteOf(t, "substack/post-page.html")
+}
+
+// substackSiteOf serves page as the post: post-page.html holds the preload as
+// a JSON.parse string literal, post-page-preloads-json.html as the
+// script#preloads-json element Substack serves now.
+func substackSiteOf(t *testing.T, page string) *socialSite {
 	return &socialSite{answers: map[string]string{
-		"www.example-pub.com/p/a-post": socialFixture(t, "substack/post-page.html"),
+		"www.example-pub.com/p/a-post": socialFixture(t, page),
 		substackCommentsAPI:            socialFixture(t, "substack/comments.json"),
 	}}
 }
@@ -43,7 +50,15 @@ var substackWant = []string{
 // complete, and a second harvest is identical.
 func TestSubstackPostLoadsEveryComment(t *testing.T) {
 	t.Parallel()
-	site := substackSite(t)
+	for _, page := range []string{"substack/post-page.html", "substack/post-page-preloads-json.html"} {
+		t.Run(page, func(t *testing.T) {
+			t.Parallel()
+			substackPostLoadsEveryComment(t, substackSiteOf(t, page))
+		})
+	}
+}
+
+func substackPostLoadsEveryComment(t *testing.T, site *socialSite) {
 	h := site.harvester(t)
 	result := h.FetchWithOptions(context.Background(), substackURL, FetchOptions{Refresh: true})
 	if result.Error != "" || result.Partial != "" {

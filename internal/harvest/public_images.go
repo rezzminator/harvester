@@ -8,6 +8,7 @@ package harvest
 import (
 	"context"
 	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -61,17 +62,22 @@ func (h *Harvester) rewritePublicImages(source, body, basePath string) (string, 
 		return "", 0, err
 	}
 	replacements := make(map[string]string)
+	siteLinks := make(map[string]string) // replaced in image links alone: each holds its raw path
 	refused := make(map[string]bool)
 	for _, match := range matches {
 		if len(match) < 4 {
 			continue
 		}
 		raw := body[match[2]:match[3]]
-		if _, done := replacements[raw]; done || refused[raw] {
+		if _, done := replacements[raw]; done || refused[raw] || siteLinks[raw] != "" {
 			continue
 		}
 		path, local := publicImagePath(raw, basePath)
 		if !local {
+			continue
+		}
+		if link, onSite := siteImageLink(source, raw, path, root, cacheRoot); onSite {
+			siteLinks[raw] = link
 			continue
 		}
 		canonical, reason := h.publishableImage(path, root, cacheRoot, publicRoot)
@@ -85,7 +91,8 @@ func (h *Harvester) rewritePublicImages(source, body, basePath string) (string, 
 			data, ext, reason = readPublicImage(canonical)
 		}
 		if reason != "" {
-			obs.Logger(context.Background()).Warn("harvest: an embedded image is dropped from the public result",
+			// the result's partial names the drop to its caller: nothing for the operator to do
+			obs.Logger(context.Background()).Info("harvest: an embedded image is dropped from the public result",
 				"target", logSource(source), "reason", reason)
 			refused[raw] = true
 			continue
@@ -99,7 +106,7 @@ func (h *Harvester) rewritePublicImages(source, body, basePath string) (string, 
 		}
 		replacements[raw] = publicRelativeLink(publicPath)
 	}
-	if len(replacements) == 0 && len(refused) == 0 {
+	if len(replacements) == 0 && len(refused) == 0 && len(siteLinks) == 0 {
 		return body, 0, nil
 	}
 	rewritten := markdownImageWholeRE.ReplaceAllStringFunc(body, func(fragment string) string {
@@ -109,6 +116,10 @@ func (h *Harvester) rewritePublicImages(source, body, basePath string) (string, 
 		}
 		if refused[parts[2]] {
 			return parts[1]
+		}
+		if link := siteLinks[parts[2]]; link != "" {
+			target := len("![") + len(parts[1]) + len("]") // the link's target, never alt text naming the same path
+			return fragment[:target] + strings.Replace(fragment[target:], parts[2], link, 1)
 		}
 		if replacement := replacements[parts[2]]; replacement != "" {
 			return strings.Replace(fragment, parts[2], replacement, 1)
@@ -202,6 +213,23 @@ func publicImageBase(result Result) string {
 		return source
 	}
 	return result.Path
+}
+
+// siteImageLink is a web page's site-absolute image path (/img/a.png) as the
+// address it names on source's site, and whether raw is one: a page's own path
+// never names a file on this host. A path inside the harvester's cache (root,
+// cacheRoot) is an image the harvester stored, and stays local.
+func siteImageLink(source, raw, path, root, cacheRoot string) (string, bool) {
+	page, err := url.Parse(strings.TrimSpace(source))
+	if err != nil || (page.Scheme != "http" && page.Scheme != "https") || page.Host == "" ||
+		!strings.HasPrefix(strings.TrimSpace(raw), "/") || isPathInside(path, root) || isPathInside(path, cacheRoot) {
+		return "", false
+	}
+	link, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil {
+		return "", false
+	}
+	return page.ResolveReference(link).String(), true
 }
 
 // publicImagePath is the local file raw names, and whether it names one. A

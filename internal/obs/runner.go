@@ -136,17 +136,27 @@ func argvShape(argv []string) []slog.Attr {
 	return []slog.Attr{slog.String("argv", name), slog.Int("argc", len(argv))}
 }
 
-// processLevel is the level a process door records err at: INFO for nil and
-// for a context.Canceled — the caller ended the child on purpose, and
-// exec.Cmd.Wait reports ctx.Err() even for a child that then exited cleanly —
-// ERROR for every other failure to start, run or wait, a deadline that cut
-// the child off included.
+// processLevel is the level a process door records err at: INFO for nil, for
+// a context.Canceled or context.DeadlineExceeded — the caller's context ended
+// the child, and exec.Cmd.Wait reports ctx.Err() even for a child that then
+// exited cleanly; the caller gets the failure — and for an error marked
+// Expected; ERROR for every other failure to start, run or wait.
 func processLevel(err error) slog.Level {
-	if errors.Is(err, context.Canceled) {
+	var expected expectedError
+	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) || errors.As(err, &expected) {
 		return slog.LevelInfo
 	}
 	return errorLevel(err)
 }
+
+// Expected marks err as an outcome its caller planned for (a request that ran
+// out its own deadline and was returned to the caller), which a process door
+// records at INFO (processLevel); its text and chain are err's.
+func Expected(err error) error { return expectedError{err} }
+
+type expectedError struct{ error }
+
+func (err expectedError) Unwrap() error { return err.error }
 
 // errorLevel picks the level a record takes: INFO when err is nil, else the
 // failure level (ERROR unless the caller names a softer one).

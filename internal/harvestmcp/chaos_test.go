@@ -192,7 +192,7 @@ func TestServiceChaos(t *testing.T) {
 	direct := &http.Client{Transport: chaosTransport(rig.direct)}
 	h, err := harvest.New(harvest.Options{
 		ContactEmail: "test@example.org", CacheDir: cacheDir, LocalRoots: []string{},
-		Client: direct, Chrome: direct, Jina: direct, OA: direct, Converter: rig, BrowserRung: new(bool),
+		Client: direct, Chrome: direct, OA: direct, Converter: rig, BrowserRung: new(bool),
 		NegativeTTL: time.Hour, NegativeTransientTTL: time.Hour,
 	})
 	if err != nil {

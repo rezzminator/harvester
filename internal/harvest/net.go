@@ -500,7 +500,7 @@ func getBody(ctx context.Context, client *http.Client, rawURL, ua string, maxByt
 // getBodyWithHeaders is the generic web ladder's egress. It runs through the
 // SAME gateway as every scholarly provider call (gateway.go), with escalation
 // OFF: this ladder owns an explicit rung sequence of its own (direct, chrome,
-// jina, defuddle, browser), so the gateway must perform exactly the one request
+// browser), so the gateway must perform exactly the one request
 // it was asked for and leave the sequencing to the caller. Oversize truncates
 // here — the oracle's streaming cap keeps the permitted prefix and lets the
 // converter judge whether it is usable.

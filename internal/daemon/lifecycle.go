@@ -34,11 +34,12 @@ const cleanupTimeout = 2 * time.Second
 // than any one call's own limits (an ask's 10 minutes after up to 15 minutes of document OCR).
 const handoffTimeout = 30 * time.Minute
 
-// A /stop in mode stopShutdown (harvester stop) drains the daemon in place; any other mode hands it
-// off to a successor, so an older proxy's replacement, which names no mode, hands off too.
+// A /stop in mode stopShutdown (harvester stop) drains the daemon in place; stopReplace hands it off
+// to a successor. Any other mode is an older proxy's handoff, asked on a digest its own build and
+// environment encode: the daemon takes it only once it is stale itself.
 const (
 	stopShutdown = "shutdown"
-	stopHandoff  = "handoff"
+	stopReplace  = "replace"
 )
 
 var ErrDaemonAbsent = errors.New("harvester daemon is absent")
@@ -56,6 +57,9 @@ type StatusInfo struct {
 	CleanupError  string    `json:"cleanup_error,omitempty"`
 	ConfigPath    string    `json:"config_path"`
 	ConfigDigest  string    `json:"config_digest,omitempty"`
+	// Stale is the daemon's own judgement that the configuration on disk, read in its environment,
+	// no longer yields ConfigDigest. Clients replace a daemon by it, never by a digest of their own.
+	Stale bool `json:"stale,omitempty"`
 }
 
 func identity(runtime config.Runtime) (string, error) {
@@ -185,10 +189,6 @@ func ensure(ctx context.Context, runtime config.Runtime, refresh bool) (StatusIn
 	if err := privateRoot(runtime.Paths.Home); err != nil {
 		return StatusInfo{}, err
 	}
-	digest, err := identity(runtime)
-	if err != nil {
-		return StatusInfo{}, err
-	}
 	window := startupTimeout + drainTimeout
 	bounded, cancel := context.WithTimeout(ctx, window)
 	defer cancel()
@@ -215,22 +215,14 @@ func ensure(ctx context.Context, runtime config.Runtime, refresh bool) (StatusIn
 		versionBinary, versionInfo = binary, info
 		return version, nil
 	}
-	expectedVersion, err := readVersion(runtime)
-	if err != nil {
-		return StatusInfo{}, fmt.Errorf("resolve current daemon build; see %s: %w", paths.DaemonLog(runtime.Paths.Home), err)
-	}
 	for {
 		runtime, err = loadCurrent(runtime)
 		if err != nil {
 			return StatusInfo{}, err
 		}
-		digest, err = identity(runtime)
+		expectedVersion, err := readVersion(runtime)
 		if err != nil {
-			return StatusInfo{}, err
-		}
-		expectedVersion, err = readVersion(runtime)
-		if err != nil {
-			return StatusInfo{}, err
+			return StatusInfo{}, fmt.Errorf("resolve current daemon build; see %s: %w", paths.DaemonLog(runtime.Paths.Home), err)
 		}
 		status, probeErr := Status(bounded, runtime)
 		if probeErr == nil && status.CleanupError != "" {
@@ -240,26 +232,10 @@ func ensure(ctx context.Context, runtime config.Runtime, refresh bool) (StatusIn
 			if status.ConfigPath != runtime.Config.Path {
 				return StatusInfo{}, fmt.Errorf("daemon configuration mismatch at %s: running %s requested %s", status.Endpoint, status.ConfigPath, runtime.Config.Path)
 			}
-			if !status.Draining && !refresh && keepsServing(status.Version, expectedVersion) && status.ConfigDigest == digest {
+			if !status.Draining && !refresh && keepsServing(status.Version, expectedVersion) && !status.Stale {
 				return status, nil
 			}
 			if !status.Draining {
-				latest, err := loadCurrent(runtime)
-				if err != nil {
-					return StatusInfo{}, err
-				}
-				latestDigest, err := identity(latest)
-				if err != nil {
-					return StatusInfo{}, err
-				}
-				latestVersion, err := readVersion(latest)
-				if err != nil {
-					return StatusInfo{}, err
-				}
-				if latestDigest != digest || latestVersion != expectedVersion {
-					runtime = latest
-					continue
-				}
 				if err := joinDrain(bounded, runtime, status, readVersion); err != nil {
 					return StatusInfo{}, err
 				}
@@ -416,7 +392,7 @@ func sameInstance(first, second StatusInfo) bool {
 }
 
 func joinDrain(ctx context.Context, runtime config.Runtime, expected StatusInfo, readVersion func(config.Runtime) (string, error)) error {
-	stopErr := requestStop(ctx, runtime, expected, stopHandoff)
+	stopErr := requestStop(ctx, runtime, expected, stopReplace)
 	if stopErr == nil {
 		return nil
 	}
@@ -434,19 +410,11 @@ func joinDrain(ctx context.Context, runtime config.Runtime, expected StatusInfo,
 	if sameInstance(current, expected) && current.Draining {
 		return nil
 	}
-	latest, err := loadCurrent(runtime)
+	version, err := readVersion(runtime)
 	if err != nil {
 		return errors.Join(stopErr, err)
 	}
-	digest, err := identity(latest)
-	if err != nil {
-		return errors.Join(stopErr, err)
-	}
-	version, err := readVersion(latest)
-	if err != nil {
-		return errors.Join(stopErr, err)
-	}
-	if !sameInstance(current, expected) && !current.Draining && keepsServing(current.Version, version) && current.ConfigDigest == digest {
+	if !sameInstance(current, expected) && !current.Draining && keepsServing(current.Version, version) && !current.Stale {
 		return nil
 	}
 	return stopErr

@@ -27,7 +27,7 @@ const compMCP = "mcp"
 // non-zero typed output beside a non-protocol error becomes structuredContent
 // on an IsError result. Both transports share the
 // registration, so stdio and HTTP calls log once each. A handler error logs
-// at ERROR; a result the handler marked IsError at WARN.
+// at ERROR; a result the handler marked IsError at INFO.
 //
 // A panicking handler is recovered here, at the one chokepoint every
 // registered tool crosses: the MCP SDK runs each request on its own
@@ -59,7 +59,7 @@ func Tool[In, Out any](name string, handler mcp.ToolHandlerFor[In, Out]) mcp.Too
 			level = slog.LevelError
 			attrs = append(attrs, slog.String(FieldErr, err.Error()))
 		case result != nil && result.IsError:
-			level = slog.LevelWarn
+			level = slog.LevelInfo // a lookup the outside world failed, answered to the caller
 			attrs = append(attrs, slog.String(FieldErr, "tool result IsError"), slog.Int("bytes", encodedSize(result)))
 		case result != nil:
 			attrs = append(attrs, slog.Int("bytes", encodedSize(result)))

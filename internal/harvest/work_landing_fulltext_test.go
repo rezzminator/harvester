@@ -117,7 +117,7 @@ func TestAbstractOnlyLandingLosesToTheOpenAccessCopy(t *testing.T) {
 	})
 	h := mustNew(t, Options{
 		CacheDir: t.TempDir(), Client: &http.Client{Transport: web}, Chrome: &http.Client{Transport: web},
-		Jina: &http.Client{Transport: web}, OA: &http.Client{Transport: web}, Converter: &fakeConverter{},
+		OA: &http.Client{Transport: web}, Converter: &fakeConverter{},
 	})
 	got := probeLines().Fetch(ctx, h, "10.9999/abstract-test", FetchOptions{})
 	if got.Error != "" {

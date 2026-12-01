@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/rezzminator/harvester/internal/clock"
+	"github.com/rezzminator/harvester/internal/obs"
 )
 
 // The pool's defaults. One worker holds the docling models (about 2 GB RSS)
@@ -455,7 +456,13 @@ func (pool *converterPool) exchange(
 	pool.mu.Unlock()
 	end := worker.obs.Request("convert",
 		slog.Int64("wait_ms", waited.Milliseconds()), slog.Int("queue", depth), slog.Int("workers", live))
-	defer func() { end(len(line), returnErr) }()
+	defer func() {
+		logged := returnErr
+		if errors.Is(returnErr, ErrConverterTimeout) {
+			logged = obs.Expected(returnErr) // the document outran its budget; the caller gets the failure
+		}
+		end(len(line), logged)
+	}()
 	payload, err := withRequestID(body, id)
 	if err != nil {
 		return nil, "", workerHealthy, err

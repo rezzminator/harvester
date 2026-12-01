@@ -55,7 +55,7 @@ func TestSameHostPermanentMoveIsTheMovedPage(t *testing.T) {
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			h := landingHarvester(t, movingOrigin(tc.status, map[string]string{requested: tc.landing}), nil)
+			h := landingHarvester(t, movingOrigin(tc.status, map[string]string{requested: tc.landing}))
 			result := h.FetchWithOptions(context.Background(), requested, FetchOptions{Refresh: true})
 			if result.Error != "" {
 				t.Fatalf("the redirect failed: %q", result.Error)

@@ -31,6 +31,7 @@ type Process struct {
 	pid     int
 	started time.Time
 	stderr  *lineWriter
+	stopped bool // Stop ran: the exit that follows is harvester's own kill
 }
 
 // NewProcess prepares the recorder for one sidecar of the given kind
@@ -65,7 +66,7 @@ func (process *Process) Request(subcmd string, attrs ...slog.Attr) func(size int
 }
 
 // Stderr returns the writer to hand the sidecar as its stderr: every byte
-// passes through to next unchanged, and every complete line is one WARN
+// passes through to next unchanged, and every complete line is one DEBUG
 // record (op=stderr, class=<leading word>, bytes=<line length>) — the only
 // free-text content this middleware would otherwise carry, converter.py's
 // exception text among it, which can hold a path or URL. At the default
@@ -83,7 +84,9 @@ func (process *Process) Stderr(next io.Writer) io.Writer {
 		if Enabled(process.ctx, compHarvestpy, slog.LevelDebug) {
 			attrs = append(attrs, slog.String("line", line))
 		}
-		process.logger.LogAttrs(process.ctx, slog.LevelWarn, "harvestpy.stderr", attrs...)
+		// the sidecar's own chatter (progress, library notices): its failures reach the log through the
+		// request and exit records, so a line serves debugging alone
+		process.logger.LogAttrs(process.ctx, slog.LevelDebug, "harvestpy.stderr", attrs...)
 	}}
 	return process.stderr
 }
@@ -114,6 +117,7 @@ func stderrLineClass(line string) string {
 // Stop records the decision to end the sidecar and why (close, cancelled, a
 // failed write) — before the kill, so a hung kill still leaves the intent.
 func (process *Process) Stop(cause string) {
+	process.stopped = true
 	process.log("stop", nil, slog.String("cause", cause))
 }
 
@@ -142,7 +146,11 @@ func (process *Process) Exited(err error) {
 	// generic ERROR branch for a command that actually answered.
 	var exitErr interface{ ExitCode() int }
 	if errors.As(err, &exitErr) {
-		process.logger.LogAttrs(process.ctx, slog.LevelWarn, "harvestpy.exit",
+		level := slog.LevelWarn
+		if process.stopped && exitErr.ExitCode() < 0 {
+			level = slog.LevelInfo // the signal status of harvester's own kill (Stop); an exit code is the worker's own
+		}
+		process.logger.LogAttrs(process.ctx, level, "harvestpy.exit",
 			slog.String("op", "exit"), slog.String("kind", process.kind), slog.Int(FieldPID, process.pid),
 			slog.Int(FieldExit, exitErr.ExitCode()), elapsed,
 		)

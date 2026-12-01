@@ -125,7 +125,8 @@ func TestRewritePublicImagesCopiesLocalImageIntoPublicNamespace(t *testing.T) {
 
 // TestRewritePublicImagesSkipsRemoteAndDataURIs pins that http(s):// and
 // data: image references are left untouched — only local file references are
-// resolved and copied.
+// resolved and copied — and that a web page's site-absolute image path names
+// the page's site, never a local file.
 func TestRewritePublicImagesSkipsRemoteAndDataURIs(t *testing.T) {
 	setHarvestTestJail(t)
 	h := mustNew(t, Options{CacheDir: t.TempDir()})
@@ -133,13 +134,21 @@ func TestRewritePublicImagesSkipsRemoteAndDataURIs(t *testing.T) {
 	// so without the http(s)/data: skip guard, publicImagePath would treat
 	// them as basePath-relative local paths instead of leaving them alone.
 	const basePath = "/srv/docs/report.md"
-	body := "![remote](https://example.test/a.png) ![inline](data:image/png;base64,AAAA)"
-	rewritten, _, err := h.rewritePublicImages(basePath, body, basePath)
-	if err != nil {
-		t.Fatalf("rewritePublicImages error: %v", err)
-	}
-	if rewritten != body {
-		t.Fatalf("rewritePublicImages altered remote/data URIs: got %q, want unchanged %q", rewritten, body)
+	const remote = "![remote](https://example.test/a.png) ![inline](data:image/png;base64,AAAA)"
+	for _, tc := range []struct{ source, body, want string }{
+		{basePath, remote, remote},
+		{"https://news.example.test/2026/05/story", "![chart](/2026/img/chart.png) " + remote,
+			"![chart](https://news.example.test/2026/img/chart.png) " + remote},
+		{"https://news.example.test/2026/05/story", "![/2026/img/chart.png](/2026/img/chart.png)",
+			"![/2026/img/chart.png](https://news.example.test/2026/img/chart.png)"},
+	} {
+		rewritten, dropped, err := h.rewritePublicImages(tc.source, tc.body, basePath)
+		if err != nil {
+			t.Fatalf("%s: rewritePublicImages error: %v", tc.source, err)
+		}
+		if rewritten != tc.want || dropped != 0 {
+			t.Fatalf("%s: rewritePublicImages = %q, %d dropped; want %q, 0 dropped", tc.source, rewritten, dropped, tc.want)
+		}
 	}
 }
 
@@ -260,7 +269,7 @@ func TestPublicResultDropsAnImageThatCannotBePublished(t *testing.T) {
 	h := mustNew(t, Options{CacheDir: cacheDir})
 	good := writeCachedImage(t, cacheDir, "https://lemmy.world/pictrs/image/a.jpeg")
 	body := strings.Repeat("A post about something. ", 20) + "\n\n![post image](" + good +
-		")\n\n[![site icon](/static/a406e80b/assets/icons/icon-96x96.png)](https://lemmy.world/)\n"
+		")\n\n[![site icon](./static/a406e80b/icon-96x96.png)](https://lemmy.world/)\n"
 
 	got := h.PublicResult(
 		"https://lemmy.world/post/1",

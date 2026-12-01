@@ -19,8 +19,7 @@ import (
 // of a site's questions under its tags, sorted by the listing's tab. The
 // network serves the listing, like its question pages, to a client that is not
 // a real reader's browser under HTTP 403 — as a Cloudflare challenge, or as the
-// page itself; a page under an error status is never stored (harvest.go), and
-// the reader rungs' copies drop question cards the site restyles client-side.
+// page itself; a page under an error status is never stored (harvest.go).
 // So the page is read from the network's public API (api.stackexchange.com,
 // unauthenticated, through loaders.go's budget like stackexchange.go's
 // question): one request, /questions with the listing's tags, sort, page and

@@ -146,15 +146,7 @@ func TestStackExchangeListingOfNoQuestionsIsNotStored(t *testing.T) {
 		return response(request, http.StatusNotFound, "text/html",
 			"<html><body><h1>Page not found</h1><p>"+errorPageProse+"</p></body></html>"), nil
 	})
-	jina := roundTripFunc(func(request *http.Request) (*http.Response, error) {
-		return response(
-			request,
-			http.StatusOK,
-			"text/plain",
-			"Markdown Content:\n# Page not found\n\n"+errorPageProse,
-		), nil
-	})
-	h := originStatusHarvester(t, origin, jina)
+	h := originStatusHarvester(t, origin)
 	result := h.FetchWithOptions(context.Background(),
 		"https://stackoverflow.com/questions/tagged/no-such-tag?tab=votes", FetchOptions{Refresh: true})
 	if result.Error == "" || result.HTTPStatus != http.StatusNotFound {

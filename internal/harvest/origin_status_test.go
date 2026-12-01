@@ -29,7 +29,7 @@ func storedArtifacts(t *testing.T, dir string) []string {
 	return artifacts
 }
 
-func originStatusHarvester(t *testing.T, origin, jina roundTripFunc) *Harvester {
+func originStatusHarvester(t *testing.T, origin roundTripFunc) *Harvester {
 	t.Helper()
 	missing := roundTripFunc(func(request *http.Request) (*http.Response, error) {
 		return response(request, http.StatusNotFound, "application/json", `{}`), nil
@@ -38,7 +38,6 @@ func originStatusHarvester(t *testing.T, origin, jina roundTripFunc) *Harvester 
 		CacheDir: t.TempDir(),
 		Client:   &http.Client{Transport: origin},
 		Chrome:   &http.Client{Transport: origin},
-		Jina:     &http.Client{Transport: jina},
 		OA:       &http.Client{Transport: missing},
 		Converter: legacyConverterFunc(
 			func(_ context.Context, _, _ string, raw []byte) (string, error) { return string(raw), nil },
@@ -52,9 +51,7 @@ func originStatusHarvester(t *testing.T, origin, jina roundTripFunc) *Harvester 
 var errorPageProse = strings.Repeat("We could not find what you were looking for. Try the search box or the docs. ", 12)
 
 // TestOriginMissingPageIsAnErrorNotStored: an origin answering 404 or 410 with
-// a full HTML error page is an error naming the status, and nothing is stored —
-// not the origin's page, and not the reader rung's 200 copy of it (the deleted
-// Google Sheet came back 200 through jina while the origin said 410).
+// a full HTML error page is an error naming the status, and nothing is stored.
 func TestOriginMissingPageIsAnErrorNotStored(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -70,16 +67,7 @@ func TestOriginMissingPageIsAnErrorNotStored(t *testing.T) {
 					"<html><head><title>Page not found</title></head><body><h1>Error: page not found</h1><p>"+
 						errorPageProse+"</p></body></html>"), nil
 			})
-			jina := roundTripFunc(func(request *http.Request) (*http.Response, error) {
-				return response(
-					request,
-					http.StatusOK,
-					"text/plain",
-					"Title: Page not found\n\nMarkdown Content:\n# Sorry, the file you have requested has been deleted.\n\n"+
-						errorPageProse,
-				), nil
-			})
-			h := originStatusHarvester(t, origin, jina)
+			h := originStatusHarvester(t, origin)
 			result := h.Fetch(context.Background(), "https://origin.example.test/missing-page")
 			if result.Error == "" {
 				t.Fatalf(
@@ -136,10 +124,7 @@ func TestVendorBlockPageIsAWallNeverStored(t *testing.T) {
 	wall := roundTripFunc(func(request *http.Request) (*http.Response, error) {
 		return response(request, http.StatusForbidden, "text/html", sucuriBlockPage), nil
 	})
-	missing := roundTripFunc(func(request *http.Request) (*http.Response, error) {
-		return response(request, http.StatusNotFound, "application/json", `{}`), nil
-	})
-	h := originStatusHarvester(t, wall, missing)
+	h := originStatusHarvester(t, wall)
 	result := h.Fetch(context.Background(), "https://forum.example.test/viewtopic.php?t=1")
 	if result.Error == "" || !result.Challenge {
 		t.Fatalf("the Sucuri block page was not a loud wall failure: error=%q challenge=%t method=%q",
@@ -150,25 +135,15 @@ func TestVendorBlockPageIsAWallNeverStored(t *testing.T) {
 	}
 }
 
-// TestReaderCopyOfAnOriginErrorIsNotStored: a 403 error page no wall marker
-// names is still no content, and jina's 200 envelope that says the target
-// returned an error is the origin's error page, not a way past it.
-func TestReaderCopyOfAnOriginErrorIsNotStored(t *testing.T) {
+// TestOriginForbiddenPageIsNotStored: a 403 error page no wall marker names is
+// still no content.
+func TestOriginForbiddenPageIsNotStored(t *testing.T) {
 	t.Parallel()
 	origin := roundTripFunc(func(request *http.Request) (*http.Response, error) {
 		return response(request, http.StatusForbidden, "text/html",
 			"<html><body><h1>Forbidden</h1><p>"+errorPageProse+"</p></body></html>"), nil
 	})
-	jina := roundTripFunc(func(request *http.Request) (*http.Response, error) {
-		return response(
-			request,
-			http.StatusOK,
-			"text/plain",
-			"Title: Forbidden\nURL Source: https://origin.example.test/page\nWarning: Target URL returned error 403: Forbidden\n\n"+
-				"Markdown Content:\n# Forbidden\n\n"+errorPageProse,
-		), nil
-	})
-	h := originStatusHarvester(t, origin, jina)
+	h := originStatusHarvester(t, origin)
 	result := h.Fetch(context.Background(), "https://origin.example.test/page")
 	if result.Error == "" {
 		t.Fatalf(

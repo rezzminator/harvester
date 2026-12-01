@@ -321,10 +321,10 @@ func TestRenderReadItemKeepsAPublishedFailuresText(t *testing.T) {
 			name: "challenge with its rungs", source: "https://example.test/page",
 			failure: harvest.Result{
 				ErrorKind: "challenge", Challenge: true, HTTPStatus: 403, Error: "behind a challenge",
-				Rungs: []string{"direct", "chrome-impersonation", "jina", "defuddle", "wayback"},
+				Rungs: []string{"direct", "chrome-impersonation", "wayback"},
 			},
 			want: "=== [1/1] https://example.test/page\nerror: The source is behind an access challenge; the harvester " +
-				"never solves a challenge. Rungs tried: direct, chrome-impersonation, jina, defuddle, wayback. " +
+				"never solves a challenge. Rungs tried: direct, chrome-impersonation, wayback. " +
 				"Retrying will meet the same wall: find another copy at another URL (search_web, when configured) " +
 				"and read it with read (urls), or with search_literature and read (publications) if it is a " +
 				"scholarly work.",

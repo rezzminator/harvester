@@ -68,20 +68,14 @@ func captureLogs(t *testing.T) (context.Context, func() string) {
 	return ctx, func() string { return recorder.Raw() + std.String() }
 }
 
-// TestCallerHeadersReachTheTargetNeverTheReader: the caller's header reaches
-// the direct and Chrome-impersonation rungs and never the reader service; the
-// page the reader served names the headerless rung in partial, and the value
-// is in no log, result or cache artifact.
-func TestCallerHeadersReachTheTargetNeverTheReader(t *testing.T) {
+// TestCallerHeadersReachTheTargetRungs: the caller's header reaches the direct
+// and Chrome-impersonation rungs, and the value is in no log or result.
+func TestCallerHeadersReachTheTargetRungs(t *testing.T) {
 	ctx, logs := captureLogs(t)
 	seen := newHeaderSeen()
 	walled := roundTripFunc(func(r *http.Request) (*http.Response, error) {
 		seen.record(r)
 		return response(r, http.StatusForbidden, "text/html", "<html><body>checking your browser</body></html>"), nil
-	})
-	jina := roundTripFunc(func(r *http.Request) (*http.Response, error) {
-		seen.record(r)
-		return response(r, http.StatusOK, "text/plain", strings.Repeat("rich article text ", 60)), nil
 	})
 	var chromeSeen bool
 	chrome := roundTripFunc(func(r *http.Request) (*http.Response, error) {
@@ -92,32 +86,21 @@ func TestCallerHeadersReachTheTargetNeverTheReader(t *testing.T) {
 		CacheDir:  t.TempDir(),
 		Client:    &http.Client{Transport: walled},
 		Chrome:    &http.Client{Transport: chrome},
-		Jina:      &http.Client{Transport: jina},
 		Converter: &fakeConverter{},
 	})
 	got := probeLines().Fetch(ctx, h, "https://example.test/article", FetchOptions{})
-	if got.Error != "" || got.Method != "jina" {
-		t.Fatalf("Fetch = method %q error %q, want the jina rung", got.Method, got.Error)
+	if got.Error == "" || got.Method != "" {
+		t.Fatalf("Fetch = method %q error %q, want the walled page unread", got.Method, got.Error)
 	}
 	if !seen.probed("example.test") || !chromeSeen {
 		t.Fatalf("the caller header did not reach direct and Chrome: direct=%v chrome=%v",
 			seen.probed("example.test"), chromeSeen)
 	}
-	if seen.probed("r.jina.ai") {
-		t.Fatal("the caller header reached the reader service")
-	}
-	if !strings.Contains(got.Partial, "without the caller's headers") {
-		t.Fatalf("partial = %q, want the headerless jina rung named", got.Partial)
-	}
 	encoded, err := json.Marshal(got)
 	if err != nil {
 		t.Fatal(err)
 	}
-	stored, err := os.ReadFile(got.Path)
-	if err != nil {
-		t.Fatalf("read the cache artifact: %v", err)
-	}
-	for surface, text := range map[string]string{"output": string(encoded), "cache": string(stored), "logs": logs()} {
+	for surface, text := range map[string]string{"output": string(encoded), "logs": logs()} {
 		if strings.Contains(text, probeValue) {
 			t.Fatalf("the header value appears in the %s: %q", surface, text)
 		}
@@ -202,7 +185,7 @@ func TestCallerHeadersRefusedAtEntry(t *testing.T) {
 	})
 	h := mustNew(t, Options{
 		CacheDir: t.TempDir(), Client: &http.Client{Transport: counting}, Chrome: &http.Client{Transport: counting},
-		Jina: &http.Client{Transport: counting}, Converter: &fakeConverter{},
+		Converter: &fakeConverter{},
 	})
 	refused := (&HeaderLines{lines: []string{"Host: " + probeValue}}).Fetch(
 		context.Background(), h, "https://example.test/a", FetchOptions{})
@@ -268,7 +251,7 @@ func TestCallerHeadersShareTheirFailureAcrossCalls(t *testing.T) {
 	})
 	h := mustNew(t, Options{
 		CacheDir: t.TempDir(), Client: &http.Client{Transport: failing}, Chrome: &http.Client{Transport: failing},
-		Jina: &http.Client{Transport: failing}, OA: &http.Client{Transport: failing},
+		OA:        &http.Client{Transport: failing},
 		Converter: &fakeConverter{}, BrowserRung: browserOff(),
 		NegativeTransientTTL: time.Hour, // a slow runner never outlives the cached failure
 	})

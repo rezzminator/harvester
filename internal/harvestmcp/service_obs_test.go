@@ -74,6 +74,9 @@ func TestRegisteredToolsRecordUnderTheMCPComponent(t *testing.T) {
 	if found == nil {
 		t.Fatalf("no mcp.call record: %s", recorder.Raw())
 	}
+	if err, _ := found.Field(obs.FieldErr); err != "tool result IsError" || found.Level != "INFO" {
+		t.Fatalf("a read that found nothing logged at %s err=%v, want INFO err=tool result IsError", found.Level, err)
+	}
 	for key, want := range map[string]any{obs.FieldComp: "mcp", "kind": "tool", "tool": toolRead} {
 		if got, _ := found.Field(key); got != want {
 			t.Fatalf("mcp.call record %s = %v, want %v: %v", key, got, want, found.Fields)

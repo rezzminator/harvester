@@ -82,7 +82,7 @@ func TestProbeSearchWithoutAClientWritesAnHTTPOutRecord(t *testing.T) {
 	}
 }
 
-func TestProbeSearchOfflineRecordsWarn(t *testing.T) {
+func TestProbeSearchOfflineRecordsDebug(t *testing.T) {
 	ctx, recorder := obs.Test(t)
 	server := httptest.NewServer(http.NotFoundHandler())
 	url := server.URL
@@ -96,8 +96,8 @@ func TestProbeSearchOfflineRecordsWarn(t *testing.T) {
 		t.Fatalf("no requests: %s", recorder.Raw())
 	}
 	for _, record := range records {
-		if record.Level != "WARN" {
-			t.Fatalf("record=%+v", record)
+		if record.Level != "DEBUG" {
+			t.Fatalf("record=%+v, want DEBUG", record)
 		}
 	}
 }

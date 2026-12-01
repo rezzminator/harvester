@@ -174,8 +174,8 @@ func TestDownloadFileRetriesDroppedConnection(t *testing.T) {
 	}
 	for _, record := range recorder.Records() {
 		if record.Message == "http.out.request" {
-			if record.Level != slog.LevelWarn.String() {
-				t.Fatalf("dropped attempt level = %s", record.Level)
+			if record.Level != slog.LevelDebug.String() {
+				t.Fatalf("dropped attempt level = %s, want DEBUG: the retry record names it", record.Level)
 			}
 			return
 		}
@@ -244,7 +244,7 @@ func TestDownloadFileLastTransportFailureIsError(t *testing.T) {
 			outbound = append(outbound, record)
 		}
 	}
-	if len(outbound) != downloadAttempts || outbound[len(outbound)-1].Level != slog.LevelError.String() {
+	if len(outbound) != downloadAttempts || outbound[len(outbound)-1].Level != slog.LevelInfo.String() {
 		t.Fatalf("outbound records = %v", outbound)
 	}
 }

@@ -42,7 +42,7 @@ func TestFetchFailureIsCachedBeforeItsFlightEnds(t *testing.T) {
 			client := func() *http.Client { return &http.Client{Transport: transport} }
 			h := mustNew(t, Options{
 				ContactEmail: "test@example.org", CacheDir: t.TempDir(),
-				Client: client(), Chrome: client(), Jina: client(), OA: client(),
+				Client: client(), Chrome: client(), OA: client(),
 				Converter: legacyConverterFunc(func(context.Context, string, string, []byte) (string, error) {
 					return "", nil
 				}),
@@ -190,7 +190,7 @@ func TestFetchRefreshThatReadsClearsTheCachedFailure(t *testing.T) {
 			})
 			client := func() *http.Client { return &http.Client{Transport: transport} }
 			h := mustNew(t, Options{
-				CacheDir: t.TempDir(), Client: client(), Chrome: client(), Jina: client(), OA: client(),
+				CacheDir: t.TempDir(), Client: client(), Chrome: client(), OA: client(),
 				Converter: legacyConverterFunc(func(context.Context, string, string, []byte) (string, error) {
 					return "# Recovered\n\n" + words, nil
 				}),
@@ -252,7 +252,7 @@ func TestFetchLeaderCancelIsNeitherSharedNorCached(t *testing.T) {
 	client := func() *http.Client { return &http.Client{Transport: transport} }
 	h := mustNew(t, Options{
 		ContactEmail: "test@example.org", CacheDir: t.TempDir(),
-		Client: client(), Chrome: client(), Jina: client(), OA: client(),
+		Client: client(), Chrome: client(), OA: client(),
 		Converter: legacyConverterFunc(func(context.Context, string, string, []byte) (string, error) {
 			return "", nil
 		}),
@@ -309,9 +309,6 @@ func TestFetchConverterLoadRefusalIsNotCached(t *testing.T) {
 	t.Parallel()
 	body := "<html><body>" + strings.Repeat("real article content ", 80) + "</body></html>"
 	page := roundTripFunc(func(r *http.Request) (*http.Response, error) {
-		if r.URL.Host == "defuddle.md" {
-			return response(r, http.StatusForbidden, "text/html", "<html><body>access denied</body></html>"), nil
-		}
 		return response(r, http.StatusOK, "text/html", body), nil
 	})
 	noNetwork := roundTripFunc(func(*http.Request) (*http.Response, error) {
@@ -343,7 +340,7 @@ func TestFetchConverterLoadRefusalIsNotCached(t *testing.T) {
 				h := mustNew(t, Options{
 					CacheDir: t.TempDir(),
 					Client:   &http.Client{Transport: page}, Chrome: &http.Client{Transport: page},
-					Jina: &http.Client{Transport: noNetwork}, OA: &http.Client{Transport: noNetwork},
+					OA: &http.Client{Transport: noNetwork},
 					Converter: legacyConverterFunc(func(ctx context.Context, _, _ string, _ []byte) (string, error) {
 						if refusing.Load() {
 							if tc.forLoad {
