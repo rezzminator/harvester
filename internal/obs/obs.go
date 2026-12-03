@@ -38,6 +38,8 @@ type contextKey struct{}
 // the clock its middleware measures with.
 type scope struct {
 	logger *slog.Logger
+	// quiet writes the same rows to the same files but never to the screen; nil is logger.
+	quiet  *slog.Logger
 	timing clock.Clock
 }
 
@@ -48,13 +50,26 @@ func Logger(ctx context.Context) *slog.Logger {
 	return current(ctx).logger
 }
 
+// Quiet returns the logger ctx carries with its error rows kept off the
+// screen: the same files and levels, nothing on stderr.
+func Quiet(ctx context.Context) *slog.Logger {
+	if quiet := current(ctx).quiet; quiet != nil {
+		return quiet
+	}
+	return Logger(ctx)
+}
+
 // With returns a context whose logger adds kv to its existing fields.
 func With(ctx context.Context, kv ...any) context.Context {
 	if len(kv) == 0 {
 		return ctx
 	}
 	existing := current(ctx)
-	return context.WithValue(ctx, contextKey{}, &scope{logger: existing.logger.With(kv...), timing: existing.timing})
+	quiet := existing.quiet
+	if quiet != nil {
+		quiet = quiet.With(kv...)
+	}
+	return context.WithValue(ctx, contextKey{}, &scope{logger: existing.logger.With(kv...), quiet: quiet, timing: existing.timing})
 }
 
 // current resolves the scope in play: the context's, else the process one.

@@ -313,6 +313,8 @@ stored ping is kept beside the id in `install-ping-day`. The counter stores one
 row per day and id, with the country Cloudflare places the request in (a two-letter code); it never stores your IP address, user name or request
 headers. It prints nothing to you.
 
+On its first session it turns on Claude Code's auto-update for the marketplace it was installed from (and sets `FORCE_AUTOUPDATE_PLUGINS=1` when Claude Code's own updater is off); turn it off in `/plugin` → Marketplaces.
+
 Set `HARVESTER_INSTALL_PING_OFFLINE=1` or `DO_NOT_TRACK=1` (any value but `0`
 or `false`) to turn it off: nothing is sent and no file is created. Nothing is
 sent under CI (`CI` set to anything but `0` or `false`, or

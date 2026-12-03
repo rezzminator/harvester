@@ -107,6 +107,10 @@ var declaredKeys = map[string]bool{
 	// ask.failed: the engine an ask ran on (claude or codex) and the time limit it ran under.
 	"engine":     true,
 	"timeout_ms": true,
+
+	// marketplace-auto-update-enabled: the marketplace switched on and whether FORCE_AUTOUPDATE_PLUGINS was set with it.
+	"marketplace": true,
+	"forced":      true,
 }
 
 // Declared reports whether key is on the activity log's allow-list.

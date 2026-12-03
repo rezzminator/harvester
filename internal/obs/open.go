@@ -85,21 +85,19 @@ func OpenLog(ctx context.Context, settings Settings) (context.Context, func(exit
 	if levelErr != nil {
 		fmt.Fprintf(stderr, "harvester: activity log: %v\n", levelErr)
 	}
-	destination := slog.Handler(discardHandler{})
+	destination, quietDestination := slog.Handler(discardHandler{}), slog.Handler(discardHandler{})
 	if levels.Global.Level != LevelOff {
 		var openErr error
-		destination, openErr = openDestination(settings, stderr)
+		destination, quietDestination, openErr = openDestination(settings, stderr)
 		if openErr != nil {
 			fmt.Fprintf(stderr, "harvester: activity log unavailable: %v\n", openErr)
 		}
 		destination = levelHandler{next: destination, levels: levels}
+		quietDestination = levelHandler{next: quietDestination, levels: levels}
 	}
-	logger := slog.New(destination).With(
-		FieldCmd, settings.Cmd,
-		FieldPID, os.Getpid(),
-		FieldVersion, settings.Version,
-	)
-	opened := &scope{logger: logger, timing: timing}
+	fields := []any{FieldCmd, settings.Cmd, FieldPID, os.Getpid(), FieldVersion, settings.Version}
+	logger := slog.New(destination).With(fields...)
+	opened := &scope{logger: logger, quiet: slog.New(quietDestination).With(fields...), timing: timing}
 	processMutex.Lock()
 	process = opened
 	processMutex.Unlock()
@@ -121,18 +119,20 @@ func OpenLog(ctx context.Context, settings Settings) (context.Context, func(exit
 // directory (§ Logging). The destination takes every level — levelHandler in front of it owns the control
 // — and applies Scrub last. A directory that cannot be resolved returns the discarding handler AND the
 // reason — the caller reports it, so a log nobody can write never reads as a quiet one. A directory that
-// cannot be written is reported by the plugin-log library itself, once per failing streak.
-func openDestination(settings Settings, stderr io.Writer) (slog.Handler, error) {
+// cannot be written is reported by the plugin-log library itself, once per failing streak. The second
+// handler writes the same rows through the same library Logger but prints no error line on stderr.
+func openDestination(settings Settings, stderr io.Writer) (slog.Handler, slog.Handler, error) {
 	dir := settings.Dir
 	if dir == "" {
 		resolved, err := paths.Resolve()
 		if err != nil {
-			return discardHandler{}, fmt.Errorf("resolve log directory: %w", err)
+			return discardHandler{}, discardHandler{}, fmt.Errorf("resolve log directory: %w", err)
 		}
 		dir = resolved.LogDir
 	}
 	options := &slog.HandlerOptions{Level: slog.LevelDebug, ReplaceAttr: Scrub}
-	return slog.NewJSONHandler(newLogRows(dir, stderr), options), nil
+	rows := newLogRows(dir, stderr)
+	return slog.NewJSONHandler(rows, options), slog.NewJSONHandler(rows.quiet(), options), nil
 }
 
 // discardHandler drops every record: the destination before OpenLog, and the
