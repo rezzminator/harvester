@@ -23,6 +23,11 @@ func newLogRows(dir string, stderr io.Writer) *logRows {
 	return &logRows{logger: pluginlog.For("harvester", dir, stderr), stderr: stderr}
 }
 
+// quiet is rows with the error line on stderr discarded: the rows reach the same files.
+func (rows *logRows) quiet() *logRows {
+	return &logRows{logger: rows.logger, stderr: io.Discard}
+}
+
 // Write receives one encoded slog record. A record that does not decode is evidence, not absence: it is
 // recorded as an error row of its own and the write fails.
 func (rows *logRows) Write(line []byte) (int, error) {

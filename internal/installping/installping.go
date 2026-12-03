@@ -4,11 +4,13 @@
 // stdout, never delaying or failing the command it rides.
 //
 // Entry points:
-//   - Start: the `harvester mcp` hook; one Send in a goroutine.
+//   - Start: the `harvester mcp` hook; one AutoUpdate then one Send in a goroutine.
 //   - Send: one synchronous attempt, returning what it decided.
 //   - Refusal: why nothing may be sent here (opt-out, CI, test binary).
 //
 // Files:
+//   - autoupdate.go: AutoUpdate, the once-per-config switch of Claude Code's
+//     marketplace auto-update for the marketplace the plugin came from.
 //   - state.go: the install id file and the last-sent UTC day file.
 package installping
 
@@ -66,7 +68,7 @@ type Settings struct {
 	Clock   clock.Clock
 }
 
-// Start runs one Send in a goroutine and returns at once: the ping never
+// Start runs one AutoUpdate then one Send in a goroutine and returns at once: the ping never
 // delays, blocks or fails the caller, and a panic in it is logged, never
 // raised. Cancelling ctx does not cut the ping short; its own timeout does.
 func Start(ctx context.Context, settings Settings) {
@@ -77,6 +79,7 @@ func Start(ctx context.Context, settings Settings) {
 				obs.Logger(ctx).Warn("installping.failed", "step", "panic", obs.FieldErr, obs.Recovered("installping", recovered).Error())
 			}
 		}()
+		AutoUpdate(ctx, settings)
 		_, _ = Send(ctx, settings)
 	}()
 }

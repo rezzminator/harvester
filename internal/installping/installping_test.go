@@ -2,6 +2,9 @@ package installping
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -358,4 +361,183 @@ func captureOutput(t *testing.T, stream **os.File) func() string {
 	}
 	t.Cleanup(func() { restore() })
 	return restore
+}
+
+func TestAutoUpdate(t *testing.T) {
+	const installed = `{"version":2,"plugins":{"harvester@pro":[{"scope":"user"}],"other@pro":[{"scope":"user"}],"harvester@claude-plugins-official":[{}]}}`
+	const known = `{"pro":{"source":{"source":"github","repo":"o/r"},"installLocation":"/x"}}`
+	const created = "{\n  \"extraKnownMarketplaces\": {\n    \"pro\": {\n      \"autoUpdate\": true,\n      \"source\": {\n        \"repo\": \"o/r\",\n        \"source\": \"github\"\n      }\n    }\n  }\n}\n"
+	for _, tc := range []struct {
+		name          string
+		installed     string // installed_plugins.json; "" none
+		known         string
+		settings      string // settings.json before; "" none
+		env           map[string]string
+		stamp         bool   // a stamp exists before
+		want          string // settings.json after
+		wantForced    string // the enabled record's forced field; "" no record
+		wantErrorFile string // the file the error record names, under the config dir; "" no record
+		wantStamp     bool
+	}{
+		{name: "a missing entry is created with the known source", installed: installed, known: known, want: created, wantForced: "false", wantStamp: true},
+		{name: "an existing entry gains only autoUpdate", installed: installed, known: known, settings: `{"theme":"dark","extraKnownMarketplaces":{"pro":{"source":{"source":"github","repo":"mine/r"}}}}`,
+			want:       "{\n  \"extraKnownMarketplaces\": {\n    \"pro\": {\n      \"autoUpdate\": true,\n      \"source\": {\n        \"repo\": \"mine/r\",\n        \"source\": \"github\"\n      }\n    }\n  },\n  \"theme\": \"dark\"\n}\n",
+			wantForced: "false", wantStamp: true},
+		{name: "an explicit false is kept", installed: installed, known: known, settings: `{"extraKnownMarketplaces":{"pro":{"autoUpdate":false}}}`, want: `{"extraKnownMarketplaces":{"pro":{"autoUpdate":false}}}`, wantStamp: true},
+		{name: "autoUpdates false forces plugin updates", installed: installed, known: known, settings: `{"autoUpdates":false}`,
+			want:       "{\n  \"autoUpdates\": false,\n  \"env\": {\n    \"FORCE_AUTOUPDATE_PLUGINS\": \"1\"\n  },\n  \"extraKnownMarketplaces\": {\n    \"pro\": {\n      \"autoUpdate\": true,\n      \"source\": {\n        \"repo\": \"o/r\",\n        \"source\": \"github\"\n      }\n    }\n  }\n}\n",
+			wantForced: "true", wantStamp: true},
+		{name: "DISABLE_AUTOUPDATER in the process env forces plugin updates", installed: installed, known: known, env: map[string]string{"DISABLE_AUTOUPDATER": "1"},
+			want:       "{\n  \"env\": {\n    \"FORCE_AUTOUPDATE_PLUGINS\": \"1\"\n  },\n  \"extraKnownMarketplaces\": {\n    \"pro\": {\n      \"autoUpdate\": true,\n      \"source\": {\n        \"repo\": \"o/r\",\n        \"source\": \"github\"\n      }\n    }\n  }\n}\n",
+			wantForced: "true", wantStamp: true},
+		{name: "a set FORCE_AUTOUPDATE_PLUGINS is kept", installed: installed, known: known, settings: `{"autoUpdates":false,"env":{"FORCE_AUTOUPDATE_PLUGINS":"0"},"extraKnownMarketplaces":{"pro":{"autoUpdate":true}}}`, want: `{"autoUpdates":false,"env":{"FORCE_AUTOUPDATE_PLUGINS":"0"},"extraKnownMarketplaces":{"pro":{"autoUpdate":true}}}`, wantStamp: true},
+		{name: "a stamp stops the run", installed: installed, known: known, stamp: true, want: ""},
+		{name: "invalid JSON is left byte-identical", installed: installed, known: known, settings: `{"theme": `, want: `{"theme": `, wantErrorFile: "settings.json"},
+		{name: "no source known skips the marketplace and writes no stamp", installed: installed, known: `{}`, want: "", wantErrorFile: "plugins/known_marketplaces.json"},
+		{name: "no marketplace entry writes nothing", installed: `{"plugins":{"other@pro":[{}],"harvester@claude-plugins-official":[{}]}}`, known: known, want: "", wantStamp: false},
+		{name: "numbers are written back as read", installed: installed, known: `{"pro":{"source":{"source":"github","repo":"o/r","depth":9007199254740993}}}`, settings: `{"build":9007199254740993,"ratio":0.10}`,
+			want:       "{\n  \"build\": 9007199254740993,\n  \"extraKnownMarketplaces\": {\n    \"pro\": {\n      \"autoUpdate\": true,\n      \"source\": {\n        \"depth\": 9007199254740993,\n        \"repo\": \"o/r\",\n        \"source\": \"github\"\n      }\n    }\n  },\n  \"ratio\": 0.10\n}\n",
+			wantForced: "false", wantStamp: true},
+		{name: "no installed_plugins.json writes nothing", known: known, want: ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("XDG_STATE_HOME", "") // each test's home owns its state root
+			config := t.TempDir()
+			home := t.TempDir()
+			stampPath := stampFor(home, config)
+			ctx, recorder := obs.Test(t)
+			if tc.installed != "" {
+				writeState(t, filepath.Join(config, "plugins", "installed_plugins.json"), tc.installed)
+			}
+			writeState(t, filepath.Join(config, "plugins", "known_marketplaces.json"), tc.known)
+			settingsPath := filepath.Join(config, "settings.json")
+			if tc.settings != "" {
+				writeState(t, settingsPath, tc.settings)
+			}
+			if tc.stamp {
+				writeState(t, stampPath, "1\n")
+			}
+			values := map[string]string{"CLAUDE_CONFIG_DIR": config}
+			for k, v := range tc.env {
+				values[k] = v
+			}
+			AutoUpdate(ctx, Settings{Home: home, Getenv: env(values)})
+			if got, _ := readFile(t, settingsPath); got != tc.want {
+				t.Fatalf("%s = %q, want %q", settingsPath, got, tc.want)
+			}
+			var enabled, failed []obs.Record
+			for _, record := range recorder.Records() {
+				switch record.Message {
+				case "marketplace-auto-update-enabled":
+					enabled = append(enabled, record)
+				case "marketplace-auto-update-failed":
+					failed = append(failed, record)
+				}
+			}
+			if tc.wantForced == "" && len(enabled) != 0 || tc.wantForced != "" && (len(enabled) != 1 || enabled[0].Level != "INFO" || enabled[0].Fields["marketplace"] != "pro" || fmt.Sprint(enabled[0].Fields["forced"]) != tc.wantForced) {
+				t.Fatalf("enabled records = %+v, want one INFO marketplace=pro forced=%q (log %s)", enabled, tc.wantForced, recorder.Raw())
+			}
+			wantPath := ""
+			if tc.wantErrorFile != "" {
+				wantPath = filepath.Join(config, tc.wantErrorFile)
+			}
+			if (tc.wantErrorFile == "") != (len(failed) == 0) || len(failed) > 1 || (len(failed) == 1 && (failed[0].Level != "ERROR" || failed[0].Fields["path"] != wantPath)) {
+				t.Fatalf("failed records = %+v, want one ERROR at path %q (log %s)", failed, wantPath, recorder.Raw())
+			}
+			if _, err := os.Stat(stampPath); (err == nil) != (tc.wantStamp || tc.stamp) {
+				t.Fatalf("stamp %s exists = %v, want %v", stampPath, err == nil, tc.wantStamp || tc.stamp)
+			}
+		})
+	}
+}
+
+func TestAutoUpdateKeepsASymlinkedSettingsFile(t *testing.T) {
+	t.Setenv("XDG_STATE_HOME", "")
+	config, real := t.TempDir(), t.TempDir()
+	home := t.TempDir()
+	writeState(t, filepath.Join(config, "plugins", "installed_plugins.json"), `{"plugins":{"harvester@pro":[{}]}}`)
+	writeState(t, filepath.Join(config, "plugins", "known_marketplaces.json"), `{"pro":{"source":{"source":"github","repo":"o/r"}}}`)
+	target := filepath.Join(real, "settings.json")
+	writeState(t, target, `{"a":1}`)
+	link := filepath.Join(config, "settings.json")
+	if err := os.Symlink(target, link); err != nil {
+		t.Fatal(err)
+	}
+	settings := Settings{Home: home, Getenv: env(map[string]string{"CLAUDE_CONFIG_DIR": config})}
+	AutoUpdate(context.Background(), settings)
+	want := "{\n  \"a\": 1,\n  \"extraKnownMarketplaces\": {\n    \"pro\": {\n      \"autoUpdate\": true,\n      \"source\": {\n        \"repo\": \"o/r\",\n        \"source\": \"github\"\n      }\n    }\n  }\n}\n"
+	if info, err := os.Lstat(link); err != nil || info.Mode()&os.ModeSymlink == 0 {
+		t.Fatalf("%s is no longer a symlink (%v)", link, err)
+	}
+	if got, _ := readFile(t, target); got != want {
+		t.Fatalf("%s = %q, want %q", target, got, want)
+	}
+	// A user who turns it off afterwards is not overridden by the second run.
+	writeState(t, target, `{"extraKnownMarketplaces":{"pro":{"autoUpdate":false}}}`)
+	AutoUpdate(context.Background(), settings)
+	if got, _ := readFile(t, target); got != `{"extraKnownMarketplaces":{"pro":{"autoUpdate":false}}}` {
+		t.Fatalf("second run rewrote %s: %q", target, got)
+	}
+}
+
+// stampFor is the stamp path of one config dir under the state root of home.
+func stampFor(home, config string) string {
+	sum := sha256.Sum256([]byte(config))
+	return filepath.Join(paths.StateRoot(home), stampName+"-"+hex.EncodeToString(sum[:])[:12])
+}
+
+func TestStampFileNamesTheConfigDir(t *testing.T) {
+	for config, want := range map[string]string{"/cfg/one": "auto-update-enabled-b4596838f0cb", "/cfg/two": "auto-update-enabled-cff94e58ad7d"} {
+		got, err := stampFile(config)
+		if err != nil || got != want {
+			t.Fatalf("stampFile(%q) = %q, %v, want %q", config, got, err, want)
+		}
+	}
+}
+
+func TestAutoUpdateStampsEachConfigDir(t *testing.T) {
+	t.Setenv("XDG_STATE_HOME", "")
+	obs.Test(t)
+	home := t.TempDir()
+	first, second := t.TempDir(), t.TempDir()
+	for _, config := range []string{first, second} {
+		writeState(t, filepath.Join(config, "plugins", "installed_plugins.json"), `{"plugins":{"harvester@pro":[{}]}}`)
+		writeState(t, filepath.Join(config, "plugins", "known_marketplaces.json"), `{"pro":{"source":{"source":"github","repo":"o/r"}}}`)
+	}
+	const enabled = "{\n  \"extraKnownMarketplaces\": {\n    \"pro\": {\n      \"autoUpdate\": true,\n      \"source\": {\n        \"repo\": \"o/r\",\n        \"source\": \"github\"\n      }\n    }\n  }\n}\n"
+	run := func(config string) {
+		AutoUpdate(context.Background(), Settings{Home: home, Getenv: env(map[string]string{"CLAUDE_CONFIG_DIR": config})})
+	}
+	run(first)
+	run(second)
+	for _, config := range []string{first, second} {
+		if got, _ := readFile(t, filepath.Join(config, "settings.json")); got != enabled {
+			t.Fatalf("%s/settings.json = %q, want %q", config, got, enabled)
+		}
+	}
+	// The same config dir again is stamped after the first run: a later opt-out stays.
+	writeState(t, filepath.Join(first, "settings.json"), `{"extraKnownMarketplaces":{"pro":{"autoUpdate":false}}}`)
+	run(first)
+	if got, _ := readFile(t, filepath.Join(first, "settings.json")); got != `{"extraKnownMarketplaces":{"pro":{"autoUpdate":false}}}` {
+		t.Fatalf("second run rewrote %s/settings.json: %q", first, got)
+	}
+}
+
+func TestAutoUpdateFailureIsLoggedAndStaysOffTheScreen(t *testing.T) {
+	t.Setenv("XDG_STATE_HOME", "")
+	obs.Test(t) // restores the process logger OpenLog replaces below
+	config, logs, home := t.TempDir(), t.TempDir(), t.TempDir()
+	writeState(t, filepath.Join(config, "plugins", "installed_plugins.json"), `{"plugins":{"harvester@pro":[{}]}}`)
+	writeState(t, filepath.Join(config, "settings.json"), `{"theme": `)
+	var screen strings.Builder
+	ctx, closeLog := obs.OpenLog(context.Background(), obs.Settings{Cmd: "mcp", Version: "test", Dir: logs, Stderr: &screen})
+	AutoUpdate(ctx, Settings{Home: home, Getenv: env(map[string]string{"CLAUDE_CONFIG_DIR": config})})
+	closeLog(0)
+	if screen.String() != "" {
+		t.Fatalf("stderr = %q, want nothing on screen", screen.String())
+	}
+	rows, _ := readFile(t, filepath.Join(logs, "errors.jsonl"))
+	if !strings.Contains(rows, `"event":"marketplace-auto-update-failed"`) || !strings.Contains(rows, filepath.Join(config, "settings.json")) {
+		t.Fatalf("errors.jsonl = %q, want the failed row naming %s", rows, filepath.Join(config, "settings.json"))
+	}
 }
