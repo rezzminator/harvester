@@ -311,7 +311,7 @@ the OS and CPU architecture, an empty plugin list, and the event: `install`
 until a ping is stored, `daily` after that. The day of the last
 stored ping is kept beside the id in `install-ping-day`. The counter stores one
 row per day and id, with the country Cloudflare places the request in (a two-letter code); it never stores your IP address, user name or request
-headers. The first run prints one line on stderr saying the count is on.
+headers. It prints nothing to you.
 
 Set `HARVESTER_INSTALL_PING_OFFLINE=1` or `DO_NOT_TRACK=1` (any value but `0`
 or `false`) to turn it off: nothing is sent and no file is created. Nothing is

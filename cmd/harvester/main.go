@@ -83,7 +83,7 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 				fmt.Fprintln(stderr, "usage: harvester mcp")
 				return 2
 			}
-			installping.Start(ctx, installping.Settings{Version: version, Stderr: stderr})
+			installping.Start(ctx, installping.Settings{Version: version})
 			err := serveStdio(ctx, runtime, stdin, stdout, stderr)
 			if errors.Is(err, context.Canceled) {
 				return 0
