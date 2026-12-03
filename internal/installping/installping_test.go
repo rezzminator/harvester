@@ -1,7 +1,6 @@
 package installping
 
 import (
-	"bytes"
 	"context"
 	"io"
 	"net/http"
@@ -93,16 +92,16 @@ func TestSend(t *testing.T) {
 		now       time.Time
 		want      string
 		wantEvent string // the event of the one body sent; "" means no request
-		wantNew   bool   // a new id was created, so the notice is printed
+		wantNew   bool   // a new id was created
 		wantDay   string // the day file after the run; "" means no file
 	}{
-		{name: "first run sends install and prints the notice", now: day17, want: "sent install", wantEvent: "install", wantNew: true, wantDay: "2026-11-17\n"},
+		{name: "first run sends install and prints nothing", now: day17, want: "sent install", wantEvent: "install", wantNew: true, wantDay: "2026-11-17\n"},
 		{name: "a stored id and an earlier day send daily", id: storedID + "\n", day: "2026-11-16\n", now: day17, want: "sent daily", wantEvent: "daily", wantDay: "2026-11-17\n"},
 		{name: "the same UTC day is skipped", id: storedID + "\n", day: "2026-11-17\n", now: day17, want: "skipped: sent 2026-11-17", wantDay: "2026-11-17\n"},
 		{name: "the last second of the stored day is skipped", id: storedID + "\n", day: "2026-11-16\n", now: time.Date(2026, 11, 16, 23, 59, 59, 0, time.UTC), want: "skipped: sent 2026-11-16", wantDay: "2026-11-16\n"},
 		{name: "midnight UTC starts the next day", id: storedID + "\n", day: "2026-11-16\n", now: time.Date(2026, 11, 17, 0, 0, 0, 0, time.UTC), want: "sent daily", wantEvent: "daily", wantDay: "2026-11-17\n"},
 		{name: "a local clock past midnight is still the UTC day before", id: storedID + "\n", day: "2026-11-16\n", now: time.Date(2026, 11, 17, 1, 0, 0, 0, time.FixedZone("EET", 2*3600)), want: "skipped: sent 2026-11-16", wantDay: "2026-11-16\n"},
-		{name: "a stored id with no ping stored yet sends install without the notice", id: storedID + "\n", now: day17, want: "sent install", wantEvent: "install", wantDay: "2026-11-17\n"},
+		{name: "a stored id with no ping stored yet sends install", id: storedID + "\n", now: day17, want: "sent install", wantEvent: "install", wantDay: "2026-11-17\n"},
 		{name: "a malformed id file is replaced", id: "not-an-id\n", day: "2026-11-16\n", now: day17, want: "sent install", wantEvent: "install", wantNew: true, wantDay: "2026-11-17\n"},
 		{name: "offline 1 refuses", env: map[string]string{EnvOffline: "1"}, now: day17, want: "refused: HARVESTER_INSTALL_PING_OFFLINE"},
 		{name: "offline 0 sends", env: map[string]string{EnvOffline: "0"}, now: day17, want: "sent install", wantEvent: "install", wantNew: true, wantDay: "2026-11-17\n"},
@@ -126,9 +125,9 @@ func TestSend(t *testing.T) {
 			if tc.day != "" {
 				writeState(t, paths.InstallPingDay(home), tc.day)
 			}
-			var stderr bytes.Buffer
-			stdout := captureStdout(t)
-			got, err := Send(context.Background(), Settings{Home: home, Version: "0.1.0-dev.1", Getenv: env(tc.env), Clock: clock.NewFake(tc.now), Stderr: &stderr})
+			stdout := captureOutput(t, &os.Stdout)
+			stderr := captureOutput(t, &os.Stderr)
+			got, err := Send(context.Background(), Settings{Home: home, Version: "0.1.0-dev.1", Getenv: env(tc.env), Clock: clock.NewFake(tc.now)})
 			if printed := stdout(); printed != "" {
 				t.Fatalf("stdout = %q, want nothing", printed)
 			}
@@ -147,12 +146,8 @@ func TestSend(t *testing.T) {
 			if hasID && tc.id != "" && (id == strings.TrimSpace(tc.id)) == tc.wantNew {
 				t.Fatalf("id = %q, prior %q, wantNew %v", id, tc.id, tc.wantNew)
 			}
-			wantStderr := ""
-			if tc.wantNew {
-				wantStderr = "harvester: anonymous install count on (random id, version, OS, arch); set HARVESTER_INSTALL_PING_OFFLINE=1 to turn it off\n"
-			}
-			if stderr.String() != wantStderr {
-				t.Fatalf("stderr = %q, want %q", stderr.String(), wantStderr)
+			if printed := stderr(); printed != "" {
+				t.Fatalf("stderr = %q, want nothing", printed)
 			}
 			var wantBodies []string
 			if tc.wantEvent != "" {
@@ -247,7 +242,7 @@ func TestStartReturnsBeforeThePingAnswers(t *testing.T) {
 	home := t.TempDir()
 	writeState(t, paths.InstallID(home), storedID+"\n")
 	writeState(t, paths.InstallPingDay(home), "2026-11-16\n")
-	stdout := captureStdout(t)
+	stdout := captureOutput(t, &os.Stdout)
 	returned := make(chan struct{})
 	go func() {
 		Start(context.Background(), Settings{Home: home, Version: "0.1.0-dev.1", Getenv: env(nil), Clock: clock.NewFake(time.Date(2026, 11, 17, 9, 0, 0, 0, time.UTC))})
@@ -283,12 +278,12 @@ func TestSendRacingFirstStartsShareOneID(t *testing.T) {
 	const starts = 8
 	var wait sync.WaitGroup
 	got := make([]string, starts)
-	var stderr [starts]bytes.Buffer
+	stderr := captureOutput(t, &os.Stderr)
 	for i := range starts {
 		wait.Add(1)
 		go func() {
 			defer wait.Done()
-			result, err := Send(context.Background(), Settings{Home: home, Version: "0.1.0-dev.1", Getenv: env(nil), Clock: clock.NewFake(time.Date(2026, 11, 17, 9, 0, 0, 0, time.UTC)), Stderr: &stderr[i]})
+			result, err := Send(context.Background(), Settings{Home: home, Version: "0.1.0-dev.1", Getenv: env(nil), Clock: clock.NewFake(time.Date(2026, 11, 17, 9, 0, 0, 0, time.UTC))})
 			if err != nil {
 				result = "error: " + err.Error()
 			}
@@ -296,22 +291,18 @@ func TestSendRacingFirstStartsShareOneID(t *testing.T) {
 		}()
 	}
 	wait.Wait()
+	if printed := stderr(); printed != "" {
+		t.Fatalf("stderr = %q, want nothing", printed)
+	}
 	idFile, _ := readFile(t, paths.InstallID(home))
 	id := strings.TrimSpace(idFile)
 	if !idPattern.MatchString(id) {
 		t.Fatalf("id file %s = %q, want a lowercase UUIDv4", paths.InstallID(home), idFile)
 	}
-	notices := 0
 	for i := range starts {
 		if got[i] != "sent install" && got[i] != "skipped: sent 2026-11-17" {
 			t.Fatalf("start %d: Send = %q, want sent install or skipped: sent 2026-11-17", i, got[i])
 		}
-		if stderr[i].String() != "" {
-			notices++
-		}
-	}
-	if notices != 1 {
-		t.Fatalf("notices printed = %d, want 1", notices)
 	}
 	for _, seen := range server.seen() {
 		if seen != body(id, "install") {
@@ -341,15 +332,15 @@ func writeState(t *testing.T, path, content string) {
 	}
 }
 
-// captureStdout swaps os.Stdout for a pipe and returns what reached it.
-func captureStdout(t *testing.T) func() string {
+// captureOutput swaps *stream (os.Stdout or os.Stderr) for a pipe and returns what reached it.
+func captureOutput(t *testing.T, stream **os.File) func() string {
 	t.Helper()
 	reader, writer, err := os.Pipe()
 	if err != nil {
 		t.Fatal(err)
 	}
-	original := os.Stdout
-	os.Stdout = writer
+	original := *stream
+	*stream = writer
 	done := make(chan string)
 	go func() {
 		captured, _ := io.ReadAll(reader)
@@ -361,7 +352,7 @@ func captureStdout(t *testing.T) func() string {
 			return ""
 		}
 		restored = true
-		os.Stdout = original
+		*stream = original
 		writer.Close()
 		return <-done
 	}

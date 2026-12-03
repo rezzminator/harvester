@@ -34,9 +34,7 @@ const (
 	// Product is the contract's product name for this binary.
 	Product = "harvester"
 	// EnvOffline turns the install count off.
-	EnvOffline = "HARVESTER_INSTALL_PING_OFFLINE"
-	// Notice is the one stderr line printed on the run that creates the id file.
-	Notice             = "harvester: anonymous install count on (random id, version, OS, arch); set HARVESTER_INSTALL_PING_OFFLINE=1 to turn it off"
+	EnvOffline         = "HARVESTER_INSTALL_PING_OFFLINE"
 	productionEndpoint = "https://install-ping.rezzminator.workers.dev/v1/ping"
 	timeout            = 5 * time.Second
 	// Event values the contract accepts.
@@ -60,13 +58,12 @@ type Payload struct {
 }
 
 // Settings is what one Send needs; a zero field takes the process default
-// (Getenv os.Getenv, Clock clock.Real, Home paths.Home, Stderr io.Discard).
+// (Getenv os.Getenv, Clock clock.Real, Home paths.Home).
 type Settings struct {
 	Home    string
 	Version string
 	Getenv  func(string) string
 	Clock   clock.Clock
-	Stderr  io.Writer
 }
 
 // Start runs one Send in a goroutine and returns at once: the ping never
@@ -97,9 +94,6 @@ func Send(ctx context.Context, settings Settings) (string, error) {
 	if settings.Clock == nil {
 		settings.Clock = clock.Real
 	}
-	if settings.Stderr == nil {
-		settings.Stderr = io.Discard
-	}
 	if settings.Home == "" {
 		home, err := paths.Home()
 		if err != nil {
@@ -110,9 +104,6 @@ func Send(ctx context.Context, settings Settings) (string, error) {
 	id, created, err := loadID(ctx, settings.Home)
 	if err != nil {
 		return "", warn(ctx, "id", "", paths.InstallID(settings.Home), err)
-	}
-	if created {
-		fmt.Fprintln(settings.Stderr, Notice)
 	}
 	today := settings.Clock.Now().UTC().Format(time.DateOnly)
 	last, err := lastDay(settings.Home)
