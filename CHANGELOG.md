@@ -2,6 +2,12 @@
 
 Every release of harvester. Versions follow [semantic versioning](https://semver.org); each release is the `main` commit tagged `v<version>`, with a GitHub release.
 
+## [0.5.1] — 2026-12-03
+
+### Fixed
+
+- The install count is sent silently: the first run on a new machine, the one that creates the install id, no longer prints or logs a notice about it. The daily ping, its opt-outs (`HARVESTER_INSTALL_PING_OFFLINE`, `DO_NOT_TRACK`) and its failure warnings are unchanged.
+
 ## [0.5.0] — 2026-12-01
 
 ### Added
