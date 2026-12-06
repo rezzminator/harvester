@@ -43,6 +43,8 @@ const (
 // MCP service never reads a machine config file or the process environment
 // itself; the command passes this already-resolved runtime in.
 type Runtime struct {
+	// Version is the binary version stamped on stats.jsonl rows; "" reads as "unknown".
+	Version    string
 	Env        paths.Env
 	Clock      clock.Clock
 	Runner     deps.Runner
@@ -150,6 +152,9 @@ func NewConfiguredHarvester(version string, runtime Runtime) (*Service, error) {
 		resolverClient = client
 	}
 	coreRuntime := runtime
+	if coreRuntime.Version == "" {
+		coreRuntime.Version = version
+	}
 	h, worker, err := newHarvester(coreRuntime)
 	if err != nil {
 		return nil, err
@@ -254,6 +259,7 @@ func newHarvester(runtime Runtime) (*harvest.Harvester, *harvestpy.Converter, er
 	}
 	browser := runtime.Browser
 	harvester, err := harvest.New(harvest.Options{
+		Version:               runtime.Version,
 		CacheDir:              runtime.CacheDir,
 		Clock:                 runtime.Clock,
 		CacheTTL:              configTTL(runtime.CacheTTL, runtime.TTLsConfigured),

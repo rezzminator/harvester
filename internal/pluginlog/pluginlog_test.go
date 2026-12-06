@@ -16,7 +16,7 @@ func TestRecordKeepsARowOfAnUnknownLevel(t *testing.T) {
 	dir := t.TempDir()
 	var screen bytes.Buffer
 	now := func() time.Time { return time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC) }
-	logger := New("fixture", dir, &screen, now)
+	logger := New("fixture", "1.2.3", dir, &screen, now)
 	logger.Record(Row{Level: "notice", Event: "fixture-event", Msg: "fixture message", Where: "fixture.go"})
 	logger.Record(Row{Level: "warning", Event: "known-level", Msg: "a known level", Where: "fixture.go"})
 	path := filepath.Join(dir, "warnings.jsonl")
@@ -24,8 +24,8 @@ func TestRecordKeepsARowOfAnUnknownLevel(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read %s: %v (screen %q)", path, err, screen.String())
 	}
-	want := `{"ts":"2026-01-02T03:04:05.000Z","plugin":"fixture","level":"notice","event":"fixture-event","msg":"fixture message","where":"fixture.go"}` + "\n" +
-		`{"ts":"2026-01-02T03:04:05.000Z","plugin":"fixture","level":"warning","event":"known-level","msg":"a known level","where":"fixture.go"}` + "\n"
+	want := `{"ts":"2026-01-02T03:04:05.000Z","plugin":"fixture","version":"1.2.3","level":"notice","event":"fixture-event","msg":"fixture message","where":"fixture.go"}` + "\n" +
+		`{"ts":"2026-01-02T03:04:05.000Z","plugin":"fixture","version":"1.2.3","level":"warning","event":"known-level","msg":"a known level","where":"fixture.go"}` + "\n"
 	if string(got) != want {
 		t.Fatalf("%s =\n%s\nwant\n%s\nscreen %q", path, got, want, screen.String())
 	}
@@ -42,7 +42,7 @@ func TestRecordCapsAFullLevelFile(t *testing.T) {
 		dir := t.TempDir()
 		var screen bytes.Buffer
 		at := time.Date(2026, 11, 1, 12, 0, 0, 0, time.UTC)
-		logger := New("fixture", dir, &screen, func() time.Time { return at })
+		logger := New("fixture", "1.2.3", dir, &screen, func() time.Time { return at })
 		if err := os.WriteFile(filepath.Join(dir, tc.file), nil, 0o600); err != nil {
 			t.Fatal(err)
 		}
@@ -63,8 +63,8 @@ func TestRecordCapsAFullLevelFile(t *testing.T) {
 		if st, err := os.Stat(filepath.Join(dir, tc.file+".1")); err != nil || st.Size() != CapBytes+1 {
 			t.Errorf("%s.1 = %v, %v, want size %d", tc.file, st, err, CapBytes+1)
 		}
-		capped := `{"ts":"2026-11-01T12:00:00.000Z","plugin":"fixture","level":"LVL","event":"log-capped","msg":"level file exceeded 20971520 bytes; moved aside","where":"internal/pluginlog/pluginlog.go#Logger.write","detail":{"file":"FILE"}}` + "\n"
-		row := `{"ts":"2026-11-01T12:00:00.000Z","plugin":"fixture","level":"LVL","event":"e","msg":"m","where":"w"}` + "\n"
+		capped := `{"ts":"2026-11-01T12:00:00.000Z","plugin":"fixture","version":"1.2.3","level":"LVL","event":"log-capped","msg":"level file exceeded 20971520 bytes; moved aside","where":"internal/pluginlog/pluginlog.go#Logger.write","detail":{"file":"FILE"}}` + "\n"
+		row := `{"ts":"2026-11-01T12:00:00.000Z","plugin":"fixture","version":"1.2.3","level":"LVL","event":"e","msg":"m","where":"w"}` + "\n"
 		if tc.level == "debug" {
 			want := strings.NewReplacer("LVL", "debug", "FILE", "debug.jsonl").Replace(capped + row)
 			if got := read("debug.jsonl"); got != want {

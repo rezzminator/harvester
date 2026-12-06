@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -125,9 +126,15 @@ func TestWaveStatsWrittenByRealFetch(t *testing.T) {
 		Client:       client,
 		Chrome:       fixtureTwin(client),
 		OA:           fixtureTwin(client),
+		Version:      "7.7.7",
 	})
 	_ = h.Fetch(context.Background(), "10.9999/no-copy")
-	if _, err := os.Stat(filepath.Join(dir, "stats.jsonl")); err != nil {
+	raw, err := os.ReadFile(filepath.Join(dir, "stats.jsonl"))
+	if err != nil {
 		t.Fatalf("stats.jsonl missing after a real fetch (recorder never fired): %v", err)
+	}
+	first := strings.SplitN(string(raw), "\n", 2)[0]
+	if !regexp.MustCompile(`^\{"ts":"[0-9TZ:-]+","version":"7\.7\.7","item":"10\.9999/no-copy","ok":false,"detail":"[^"]+"\}$`).MatchString(first) {
+		t.Fatalf("stats row = %s, want ts, version 7.7.7, item, ok, detail in that order", first)
 	}
 }

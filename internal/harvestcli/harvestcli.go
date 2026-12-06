@@ -63,7 +63,9 @@ func Harvest(args []string, stdout, stderr io.Writer, runtime config.Runtime) in
 // harvesterRuntime resolves this machine's harvester config into the MCP
 // adapter's runtime (harvestmcp.RuntimeFromConfig).
 func harvesterRuntime(runtime config.Runtime) harvestmcp.Runtime {
-	return harvestmcp.RuntimeFromConfig(runtime.Paths.Home, runtime.Config.Harvester)
+	core := harvestmcp.RuntimeFromConfig(runtime.Paths.Home, runtime.Config.Harvester)
+	core.Version = runtime.Version
+	return core
 }
 
 // runRead is the universal read: a URL, local path or identifier routed the

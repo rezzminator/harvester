@@ -19,10 +19,11 @@ import (
 const statsFilename = "stats.jsonl"
 
 type statRecord struct {
-	TS     string `json:"ts"`
-	Item   string `json:"item"`
-	OK     bool   `json:"ok"`
-	Detail string `json:"detail"`
+	TS      string `json:"ts"`
+	Version string `json:"version"`
+	Item    string `json:"item"`
+	OK      bool   `json:"ok"`
+	Detail  string `json:"detail"`
 }
 
 func (h *Harvester) recordStat(item string, result Result) {
@@ -31,9 +32,13 @@ func (h *Harvester) recordStat(item string, result Result) {
 		return
 	}
 	rec := statRecord{
-		TS:   h.nowClock().Now().UTC().Format("2006-01-02T15:04:05Z"),
-		Item: truncateOutputRunes(item, 500),
-		OK:   result.Error == "",
+		TS:      h.nowClock().Now().UTC().Format("2006-01-02T15:04:05Z"),
+		Version: h.options.Version,
+		Item:    truncateOutputRunes(item, 500),
+		OK:      result.Error == "",
+	}
+	if rec.Version == "" {
+		rec.Version = "unknown"
 	}
 	switch {
 	case rec.OK:

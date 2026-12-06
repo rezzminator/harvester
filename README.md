@@ -288,7 +288,7 @@ Harvester writes its activity log to `$PLUGIN_LOG_DIR/harvester/` when
 no Harvester variable or config key moves it, and the daemon's `daemon.log`
 sits beside the level files. The directory is `0700`. A record goes to
 `errors.jsonl`, `warnings.jsonl`, `info.jsonl` or `debug.jsonl` (`0600`) as one
-JSON row whose keys are `ts`, `plugin`, `level`, `event`, `msg`, `where`,
+JSON row whose keys are `ts`, `plugin`, `version` (the harvester binary's own), `level`, `event`, `msg`, `where`,
 `session` when known, and `detail`, at most 4096 bytes; the event is the
 record's message, `msg` its `err` field when it has one, `where` its component
 (else its command), and `detail` its other scrubbed fields. A level file past

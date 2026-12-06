@@ -60,7 +60,6 @@ var declaredKeys = map[string]bool{
 	slog.MessageKey: true,
 	FieldCmd:        true,
 	FieldPID:        true,
-	FieldVersion:    true,
 	FieldDur:        true,
 	FieldErr:        true,
 	FieldExit:       true,
