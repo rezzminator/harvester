@@ -95,7 +95,7 @@ func OpenLog(ctx context.Context, settings Settings) (context.Context, func(exit
 		destination = levelHandler{next: destination, levels: levels}
 		quietDestination = levelHandler{next: quietDestination, levels: levels}
 	}
-	fields := []any{FieldCmd, settings.Cmd, FieldPID, os.Getpid(), FieldVersion, settings.Version}
+	fields := []any{FieldCmd, settings.Cmd, FieldPID, os.Getpid()}
 	logger := slog.New(destination).With(fields...)
 	opened := &scope{logger: logger, quiet: slog.New(quietDestination).With(fields...), timing: timing}
 	processMutex.Lock()
@@ -131,7 +131,7 @@ func openDestination(settings Settings, stderr io.Writer) (slog.Handler, slog.Ha
 		dir = resolved.LogDir
 	}
 	options := &slog.HandlerOptions{Level: slog.LevelDebug, ReplaceAttr: Scrub}
-	rows := newLogRows(dir, stderr)
+	rows := newLogRows(dir, settings.Version, stderr)
 	return slog.NewJSONHandler(rows, options), slog.NewJSONHandler(rows.quiet(), options), nil
 }
 

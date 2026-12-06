@@ -20,12 +20,11 @@ import (
 // Field names every record carries, and the scoped ones a caller adds. They
 // are named here so every call site uses the same spelling.
 const (
-	FieldCmd     = "cmd"
-	FieldPID     = "pid"
-	FieldVersion = "version"
-	FieldDur     = "dur_ms"
-	FieldErr     = "err"
-	FieldExit    = "exit"
+	FieldCmd  = "cmd"
+	FieldPID  = "pid"
+	FieldDur  = "dur_ms"
+	FieldErr  = "err"
+	FieldExit = "exit"
 	// FieldTime is the timestamp key: slog's "time" renamed, because every
 	// other harvester surface spells it ts.
 	FieldTime = "ts"

@@ -12,7 +12,7 @@ import (
 )
 
 // contractKeys is plugins/CLAUDE.md § Logging's row, in order (session when known).
-var contractKeys = []string{"ts", "plugin", "level", "event", "msg", "where", "detail"}
+var contractKeys = []string{"ts", "plugin", "version", "level", "event", "msg", "where", "detail"}
 
 // openJail points the harvester home at a temp tree and returns the two places a log can land: the
 // shared PLUGIN_LOG_DIR and the state fallback, with the plugin's older location variable set too.
@@ -90,6 +90,12 @@ func TestOpenLogWritesLevelFilesUnderPluginLogDir(t *testing.T) {
 			found = found || row["event"] == wantEvent
 			if row["plugin"] != "harvester" {
 				t.Errorf("%s plugin=%v", name, row["plugin"])
+			}
+			if row["version"] != "1.0.0" {
+				t.Errorf("%s version=%v want 1.0.0", name, row["version"])
+			}
+			if detail, ok := row["detail"].(map[string]any); ok && detail["version"] != nil {
+				t.Errorf("%s detail repeats the version: %v", name, detail)
 			}
 		}
 		if !found {
@@ -242,12 +248,16 @@ func TestDebugRecordsGoToTheirOwnLevelFile(t *testing.T) {
 func TestUndecodableRecordIsAnErrorRowNotSilence(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "harvester")
 	var stderr bytes.Buffer
-	if n, err := newLogRows(dir, &stderr).Write([]byte("not json\n")); err == nil || n != 0 {
+	// An empty version is a binary that cannot tell: its rows say unknown.
+	if n, err := newLogRows(dir, "", &stderr).Write([]byte("not json\n")); err == nil || n != 0 {
 		t.Fatalf("write=%d %v, want a failure", n, err)
 	}
 	rows := readRows(t, filepath.Join(dir, "errors.jsonl"))
 	if len(rows) != 1 || rows[0]["event"] != "log-record-invalid" || !strings.Contains(rows[0]["msg"].(string), "decode record") {
 		t.Fatalf("errors=%v", rows)
+	}
+	if rows[0]["version"] != "unknown" {
+		t.Fatalf("version=%v want unknown (%s)", rows[0]["version"], filepath.Join(dir, "errors.jsonl"))
 	}
 	if got := stderr.String(); !strings.HasPrefix(got, "harvester: log-record-invalid: write plugin log row: decode record") {
 		t.Fatalf("screen=%q", got)

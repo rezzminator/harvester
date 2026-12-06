@@ -18,9 +18,9 @@ type logRows struct {
 	stderr io.Writer
 }
 
-// newLogRows writes harvester's rows under dir through the process's one library Logger for it.
-func newLogRows(dir string, stderr io.Writer) *logRows {
-	return &logRows{logger: pluginlog.For("harvester", dir, stderr), stderr: stderr}
+// newLogRows writes harvester's rows of one binary version under dir through the process's one library Logger for it.
+func newLogRows(dir, version string, stderr io.Writer) *logRows {
+	return &logRows{logger: pluginlog.For("harvester", version, dir, stderr), stderr: stderr}
 }
 
 // quiet is rows with the error line on stderr discarded: the rows reach the same files.

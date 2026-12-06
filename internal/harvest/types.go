@@ -216,6 +216,8 @@ type BrowserFetcher interface {
 // explicit zero: CacheTTL < 0 never expires cached documents, NegativeTTL /
 // NegativeTransientTTL < 0 never cache failures.
 type Options struct {
+	// Version is the binary version stamped on every stats.jsonl row; "" is written as "unknown".
+	Version        string
 	Clock          clock.Clock
 	CacheDir       string
 	CacheTTL       time.Duration
