@@ -238,7 +238,7 @@ func TestConverterRequestCapsStderrTheSameWayTheBrowserWorkerDoes(t *testing.T) 
 	if _, err := worker.stderr.Write([]byte(overLong)); err != nil {
 		t.Fatal(err)
 	}
-	_, tail, err := converter.request(context.Background(), []byte(`{"op":"convert"}`), 0)
+	_, tail, err := converter.request(context.Background(), []byte(`{"op":"convert"}`), 0, 0)
 	if err == nil {
 		t.Fatal("a write on a closed stdin pipe returned no error")
 	}

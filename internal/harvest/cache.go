@@ -254,6 +254,11 @@ func (c *negativeCache) get(key string) (Result, bool) {
 			seconds = 0
 		}
 		result.Error = fmt.Sprintf("%s (recently failed; cached — retry after %ds)", result.Error, seconds)
+		// The public answer repeats the original failure's own class and text,
+		// never the suffixed Error, and adds this clause (PublicFailureMessage).
+		result.failedError = e.result.Error
+		result.memoryNote = fmt.Sprintf(" This answer comes from the harvester's failure memory: the read was not tried again, "+
+			"and it failed %s ago.", c.clock.Now().Sub(e.at).Round(time.Second))
 	}
 	return result, true
 }

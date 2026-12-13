@@ -3,6 +3,7 @@ package harvest
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -10,6 +11,10 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/rezzminator/harvester/internal/clock"
+	"github.com/rezzminator/harvester/internal/harvestpy"
 )
 
 const publicTestDOI = "10.1234/public.boundary"
@@ -433,5 +438,59 @@ func TestWithReasonMergesWholeReasons(t *testing.T) {
 		if got := withReason(tc.reasons, tc.reason); got != tc.want {
 			t.Errorf("withReason(%q, %q) = %q, want %q", tc.reasons, tc.reason, got, tc.want)
 		}
+	}
+}
+
+// TestPublicRepeatedFailureKeepsItsClassTextAndAdvice: a read answered from
+// the failure memory worded every class as the generic "could not read or
+// publish its stored result. Retry later." because the memory's suffix hid
+// the class from the public classifier. The repeat is the first answer plus
+// one clause saying it came from memory and how long ago the failure was.
+func TestPublicRepeatedFailureKeepsItsClassTextAndAdvice(t *testing.T) {
+	setHarvestTestJail(t)
+	withPublicDNSForProviderTest(t)
+	const memory = " This answer comes from the harvester's failure memory: the read was not tried again, and it failed 30s ago."
+	wall := roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		return response(r, http.StatusForbidden, "text/html", challengePage), nil
+	})
+	slow := roundTripFunc(func(*http.Request) (*http.Response, error) { return nil, context.DeadlineExceeded })
+	for _, tc := range []struct {
+		name, first string
+		local       bool
+		transport   roundTripFunc
+	}{
+		{name: "converter deadline kill", local: true, first: "Retrieval failed for a reason the harvester could not classify: harvestpy conversion exceeded its deadline (killed). Retry once; if it repeats, find another copy at another URL (search_web, when configured) and read it with read (urls), or with search_literature and read (publications) if it is a scholarly work."},
+		{name: "source timeout", transport: slow, first: "The source timed out: it did not answer in time. Rungs tried: direct, chrome-impersonation, wayback. Retry later; if it keeps timing out, find another copy at another URL (search_web, when configured) and read it with read (urls), or with search_literature and read (publications) if it is a scholarly work."},
+		{name: "access challenge", transport: wall, first: "The source is behind an access challenge; the harvester never solves a challenge. Rungs tried: direct, chrome-impersonation, wayback. Retrying will meet the same wall: find another copy at another URL (search_web, when configured) and read it with read (urls), or with search_literature and read (publications) if it is a scholarly work."},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := t.TempDir()
+			fake := clock.NewFake(time.Now())
+			options := Options{
+				CacheDir: t.TempDir(), LocalRoots: []string{root}, Clock: fake, BrowserRung: browserOff(),
+				NegativeTTL: time.Minute, NegativeTransientTTL: time.Minute,
+				Converter: legacyConverterFunc(func(context.Context, string, string, []byte) (string, error) {
+					return "", fmt.Errorf("%w (killed)", harvestpy.ErrConverterTimeout)
+				}),
+			}
+			source := "https://failing.example.test/page"
+			if tc.local {
+				source = filepath.Join(root, "slow.pdf")
+				if err := os.WriteFile(source, []byte("%PDF-1.4\nbody"), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			} else {
+				options.Client = &http.Client{Transport: tc.transport}
+				options.Chrome = fixtureTwin(options.Client)
+				options.OA = fixtureTwin(options.Client)
+			}
+			h := mustNew(t, options)
+			first := h.FetchPublic(context.Background(), source, FetchOptions{})
+			fake.Advance(30 * time.Second)
+			repeat := h.FetchPublic(context.Background(), source, FetchOptions{})
+			if first.Error != tc.first || repeat.Error != tc.first+memory {
+				t.Fatalf("first = %q, repeat = %q; want %q and the same plus %q", first.Error, repeat.Error, tc.first, memory)
+			}
+		})
 	}
 }

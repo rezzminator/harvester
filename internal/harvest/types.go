@@ -364,6 +364,10 @@ type Result struct {
 	// archiveNote is the sentence a refused Reddit address's published failure
 	// ends on when the archive rung could not stand in (reddit_archive.go).
 	archiveNote string
+	// failedError and memoryNote mark a failure the failure memory repeated:
+	// the Error the memory stored (before its retry-window suffix) and the
+	// public clause saying the answer came from memory.
+	failedError, memoryNote string
 	// published marks a failure PublicFailure already worded: Error is its public
 	// text, which a later PublicFailureMessage returns as it stands.
 	published bool

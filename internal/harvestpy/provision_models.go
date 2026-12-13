@@ -99,7 +99,7 @@ func StageOCRModels(ctx context.Context, options OCRStageOptions) (OCRStaging, e
 	bounded, cancel := context.WithTimeout(ctx, ocrStagingTimeout)
 	defer cancel()
 	// No deadline of the pool's own: ocrStagingTimeout bounds the download.
-	line, stderr, err := converter.request(bounded, []byte(`{"op":"stage_models"}`), 0)
+	line, stderr, err := converter.request(bounded, []byte(`{"op":"stage_models"}`), 0, 0)
 	if err != nil {
 		return staging, fmt.Errorf("stage OCR models into %s: %w", modelRoot, err)
 	}

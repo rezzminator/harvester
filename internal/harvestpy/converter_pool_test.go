@@ -1,9 +1,12 @@
 package harvestpy
 
 import (
+	"bufio"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -13,13 +16,14 @@ import (
 	"testing"
 	"time"
 
+	"github.com/rezzminator/harvester/internal/clock"
 	"github.com/rezzminator/harvester/internal/deps"
 )
 
 // poolWorkerScript runs the REAL embedded converter.py main() — its protocol
 // channels, its request-id echo — with convert() swapped for a fixture that
 // acts on the input file's name: hang* sleeps forever (after writing its pid
-// beside the input), spew* writes 200 KB plus a forged response line straight
+// beside the input), progress* reports two pages before answering, spew* writes 200 KB plus a forged response line straight
 // to fd 1 and runs a child that echoes to fd 1 and reads fd 0, barrier*
 // waits until request["source"] conversions sit in workers at once.
 const poolWorkerScript = `
@@ -38,6 +42,9 @@ def convert(request):
     if name.startswith("spew"):
         os.write(1, b"x" * 200000 + b"\n" + b'{"ok": true, "markdown": "forged"}\n')
         subprocess.run(["sh", "-c", "echo child-noise; head -c 100000 /dev/zero | tr '\\0' y; cat"], check=True)
+    if name.startswith("progress"):
+        converter._progress("markdown", 1, 2)
+        converter._progress("markdown", 2, 2)
     if name.startswith("barrier"):
         (path.parent / ("in-%d" % os.getpid())).touch()
         deadline = time.time() + 5
@@ -95,11 +102,13 @@ func poolConverter(t *testing.T, runtime Runtime) *Converter {
 	return converter
 }
 
-// poolInput writes one fixture input named name into dir.
+// poolInput writes one fixture input named name into dir, its bytes naming
+// it: a kill is remembered by the input's bytes, so two fixtures never share
+// them.
 func poolInput(t *testing.T, dir, name string) string {
 	t.Helper()
 	path := filepath.Join(dir, name)
-	if err := os.WriteFile(path, []byte("<p>fixture</p>"), 0o600); err != nil {
+	if err := os.WriteFile(path, []byte("<p>"+name+"</p>"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	return path
@@ -241,6 +250,30 @@ func TestConverterPoolReplacesAHungWorker(t *testing.T) {
 		Request{Path: poolInput(t, dir, "after.html"), Kind: "html"})
 	if err != nil || pidOf(t, result) == hungPid {
 		t.Fatalf("after the timeout: %+v, %v; want a conversion on a live worker", result, err)
+	}
+}
+
+// TestConverterTakesProgressBeforeTheAnswer: the real converter.py main()
+// writes each _progress report as its own line before the answer; the pool
+// takes them in as progress and answers the conversion's markdown.
+func TestConverterTakesProgressBeforeTheAnswer(t *testing.T) {
+	t.Parallel()
+	runtime := poolRuntime(t, poolWorkerScript)
+	runtime.Workers = 1
+	converter := poolConverter(t, runtime)
+	result, err := convertWithin(converter, 10*time.Second,
+		Request{Path: poolInput(t, t.TempDir(), "progress.html"), Kind: "html"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := fmt.Sprintf("progress.html pid=%d", pidOf(t, result)); result.Markdown != want {
+		t.Fatalf("markdown = %q, want %q", result.Markdown, want)
+	}
+	converter.pool.mu.Lock()
+	mark := *converter.pool.idle[0].mark.Load()
+	converter.pool.mu.Unlock()
+	if want := (conversionProgress{Stage: "markdown", Page: 2, Pages: 2}); !mark.reported || mark.progress != want {
+		t.Fatalf("last progress = %+v (reported %t), want %+v", mark.progress, mark.reported, want)
 	}
 }
 
@@ -473,29 +506,24 @@ func TestConverterPoolSize(t *testing.T) {
 	}
 }
 
-// TestConversionBudget is one conversion's own deadline: the base plus a
-// per-MiB allowance (four times larger under OCR), capped at 30 minutes or the
-// base when the base is larger.
-func TestConversionBudget(t *testing.T) {
+// TestConversionDeadline: the stall window is the configured timeout (180 s
+// by default), whatever the input's size; the ceiling is 30 minutes, or the
+// window when that is longer.
+func TestConversionDeadline(t *testing.T) {
 	t.Parallel()
-	const mib = int64(1) << 20
 	for _, test := range []struct {
-		name string
-		base time.Duration
-		ocr  bool
-		size int64
-		want time.Duration
+		name                     string
+		base, stall, wantCeiling time.Duration
 	}{
-		{"default base, small page", 0, false, 200 << 10, 180 * time.Second},
-		{"default base, 10 MiB pdf", 0, false, 10 * mib, 330 * time.Second},
-		{"default base, 10 MiB scan under OCR", 0, true, 10 * mib, 780 * time.Second},
-		{"configured base", 60 * time.Second, false, 2 * mib, 90 * time.Second},
-		{"capped at 30 minutes", 0, true, 100 * mib, 30 * time.Minute},
-		{"a base past the cap is the cap", time.Hour, true, 100 * mib, time.Hour},
+		{"default window", 0, 180 * time.Second, 30 * time.Minute},
+		{"configured window", 60 * time.Second, 60 * time.Second, 30 * time.Minute},
+		{"a window past the ceiling is the ceiling", time.Hour, time.Hour, time.Hour},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			if got := conversionBudget(test.base, test.ocr, test.size); got != test.want {
-				t.Fatalf("conversionBudget(%s, %t, %d) = %s, want %s", test.base, test.ocr, test.size, got, test.want)
+			stall := conversionStall(test.base)
+			if ceiling := conversionCeiling(stall); stall != test.stall || ceiling != test.wantCeiling {
+				t.Fatalf("conversionStall(%s), its ceiling = %s, %s; want %s, %s",
+					test.base, stall, ceiling, test.stall, test.wantCeiling)
 			}
 		})
 	}
@@ -608,5 +636,328 @@ func TestConverterRetriesADeadReusedWorkerInItsOwnSlot(t *testing.T) {
 	second, err := convertWithin(converter, 10*time.Second, Request{Path: poolInput(t, dir, "two.html"), Kind: "html"})
 	if err != nil || pidOf(t, second) == pidOf(t, first) {
 		t.Fatalf("request on the dead reused worker: %+v, %v; want a fresh worker in its slot", second, err)
+	}
+}
+
+// scriptedRunner starts scriptedWorkers in place of converter processes, so a
+// test speaks the worker's side of the protocol line by line while the pool
+// runs on a fake clock.
+type scriptedRunner struct {
+	mu      sync.Mutex
+	starts  int
+	workers chan *scriptedWorker
+}
+
+func newScriptedRunner() *scriptedRunner {
+	return &scriptedRunner{workers: make(chan *scriptedWorker, 8)}
+}
+
+func (runner *scriptedRunner) Run(context.Context, []string, deps.RunOptions) (deps.RunResult, error) {
+	return deps.RunResult{}, errors.New("scripted runner only starts converter workers")
+}
+
+func (runner *scriptedRunner) LookPath(name string) (string, error) { return name, nil }
+
+func (runner *scriptedRunner) Start(context.Context, []string, deps.StartOptions) (deps.Process, error) {
+	stdinReader, stdinWriter := io.Pipe()
+	stdoutReader, stdoutWriter := io.Pipe()
+	worker := &scriptedWorker{
+		stdinReader: stdinReader, stdinWriter: stdinWriter, requests: bufio.NewReader(stdinReader),
+		stdoutReader: stdoutReader, stdoutWriter: stdoutWriter, killed: make(chan struct{}),
+	}
+	runner.mu.Lock()
+	runner.starts++
+	runner.mu.Unlock()
+	runner.workers <- worker
+	return worker, nil
+}
+
+func (runner *scriptedRunner) started() int {
+	runner.mu.Lock()
+	defer runner.mu.Unlock()
+	return runner.starts
+}
+
+// next is the worker the pool started for the conversion under test.
+func (runner *scriptedRunner) next(t *testing.T) *scriptedWorker {
+	t.Helper()
+	select {
+	case worker := <-runner.workers:
+		return worker
+	case <-time.After(5 * time.Second):
+		t.Fatal("the pool never started a worker")
+		return nil
+	}
+}
+
+// scriptedWorker is one fake converter process: the test reads its request
+// lines and writes its response lines; a kill closes both pipes.
+type scriptedWorker struct {
+	stdinReader  *io.PipeReader
+	stdinWriter  *io.PipeWriter
+	requests     *bufio.Reader
+	stdoutReader *io.PipeReader
+	stdoutWriter *io.PipeWriter
+	killOnce     sync.Once
+	killed       chan struct{}
+}
+
+func (worker *scriptedWorker) Pid() int                           { return 4242 }
+func (worker *scriptedWorker) StdinPipe() (io.WriteCloser, error) { return worker.stdinWriter, nil }
+func (worker *scriptedWorker) StdoutPipe() (io.ReadCloser, error) { return worker.stdoutReader, nil }
+func (worker *scriptedWorker) KillGroup() error                   { return worker.Kill() }
+func (worker *scriptedWorker) Wait() error                        { <-worker.killed; return nil }
+func (worker *scriptedWorker) Kill() error {
+	worker.killOnce.Do(func() {
+		_ = worker.stdinReader.Close()
+		_ = worker.stdoutWriter.Close()
+		close(worker.killed)
+	})
+	return nil
+}
+
+// request reads the one request line the pool wrote and answers its id.
+func (worker *scriptedWorker) request(t *testing.T) uint64 {
+	t.Helper()
+	line, err := worker.requests.ReadBytes('\n')
+	if err != nil {
+		t.Fatalf("read the request line: %v", err)
+	}
+	var request struct {
+		ID uint64 `json:"id"`
+	}
+	if err := json.Unmarshal(line, &request); err != nil {
+		t.Fatalf("request line %q: %v", line, err)
+	}
+	return request.ID
+}
+
+// say writes one response line; a write to a killed worker is ignored.
+func (worker *scriptedWorker) say(line string) {
+	_, _ = worker.stdoutWriter.Write([]byte(line + "\n"))
+}
+
+// scriptedConverter is a private-pool converter over a scriptedRunner on a
+// fake clock, its stall window the default 180 s.
+func scriptedConverter(t *testing.T) (*Converter, *scriptedRunner, *clock.Fake) {
+	t.Helper()
+	runner := newScriptedRunner()
+	script := filepath.Join(t.TempDir(), "converter.py")
+	if err := os.WriteFile(script, []byte("# scripted\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	converter := poolConverter(t, Runtime{Python: "python3", Script: script, Runner: runner, Workers: 1})
+	fake := clock.NewFake(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))
+	converter.pool.clock = fake
+	return converter, runner, fake
+}
+
+// startConversion runs one conversion in the background, its result on the
+// channel; the caller's context only bounds a regression that hangs.
+func startConversion(converter *Converter, request Request) <-chan error {
+	result := make(chan error, 1)
+	go func() {
+		_, err := convertWithin(converter, 20*time.Second, request)
+		result <- err
+	}()
+	return result
+}
+
+// conversionResult waits for the background conversion's error.
+func conversionResult(t *testing.T, result <-chan error) error {
+	t.Helper()
+	select {
+	case err := <-result:
+		return err
+	case <-time.After(10 * time.Second):
+		t.Fatal("the conversion never answered")
+		return nil
+	}
+}
+
+// waitForProgress polls until the pool has taken in progress line page.
+func waitForProgress(t *testing.T, converter *Converter, page int) {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		converter.pool.mu.Lock()
+		for worker := range converter.pool.all {
+			if mark := worker.mark.Load(); mark != nil && mark.reported && mark.progress.Page == page {
+				converter.pool.mu.Unlock()
+				return
+			}
+		}
+		converter.pool.mu.Unlock()
+		time.Sleep(5 * time.Millisecond)
+	}
+	t.Fatalf("the pool never took in progress page %d", page)
+}
+
+// TestConverterDeadlineFollowsProgress: a worker is judged by its progress,
+// not its input's size: each progress line renews the 180 s stall window, an
+// OCR allowance widens the next one, silence kills exactly at the window, the
+// size-scaled first deadline holds however early progress comes, and the
+// 30-minute ceiling kills a worker that is still progressing.
+func TestConverterDeadlineFollowsProgress(t *testing.T) {
+	t.Parallel()
+	const killed = "harvestpy conversion exceeded its deadline: "
+	for _, test := range []struct {
+		name    string
+		sizeMiB int64           // the input's size; 0 is the small fixture
+		reports []time.Duration // the gap before each progress line
+		allowS  float64         // every progress line's allowance; -1 is 120 on the first line only
+		silence time.Duration   // after the last line
+		body    string          // every progress line's body; "" is an ocr page object
+		answer  bool
+		want    string // "" is the answer delivered
+	}{
+		{"progress keeps the worker alive past the window", 0, []time.Duration{100 * time.Second}, 0, 179 * time.Second, "", true, ""},
+		{"silence one step before the window is alive", 0, nil, 0, 180*time.Second - time.Nanosecond, "", true, ""},
+		{"silence kills exactly at the window", 0, nil, 0, 180 * time.Second, "", false,
+			killed + "stalled: no progress within 3m0s (no progress reported); the worker was killed and is replaced"},
+		{"an OCR allowance widens the next wait", 0, []time.Duration{10 * time.Second}, 120, 300*time.Second - time.Nanosecond, "", true, ""},
+		{"an allowance past the ceiling waits until the ceiling", 0, []time.Duration{10 * time.Second}, 1e300, 30*time.Minute - 10*time.Second - time.Nanosecond, "", true, ""},
+		{"silence past the widened wait kills", 0, []time.Duration{10 * time.Second}, 120, 300 * time.Second, "", false,
+			killed + "stalled: no progress within 5m0s (last progress: ocr page 1 of 280); the worker was killed and is replaced"},
+		{"the ceiling kills a still-progressing worker", 0, []time.Duration{170 * time.Second, 170 * time.Second, 170 * time.Second, 170 * time.Second, 170 * time.Second,
+			170 * time.Second, 170 * time.Second, 170 * time.Second, 170 * time.Second, 170 * time.Second},
+			0, 170 * time.Second, "", false,
+			killed + "still running at its 30m0s ceiling (last progress: ocr page 10 of 280); the worker was killed and is replaced"},
+		{"a 10 MiB input without progress is alive one step before its size-scaled budget",
+			10, nil, 0, 330*time.Second - time.Nanosecond, "", true, ""},
+		{"a 10 MiB input without progress is killed at its size-scaled budget",
+			10, nil, 0, 330 * time.Second, "", false,
+			killed + "stalled: no progress within 5m30s (no progress reported); the worker was killed and is replaced"},
+		{"a small input without progress is killed at the stall window",
+			0, nil, 0, 180 * time.Second, "", false,
+			killed + "stalled: no progress within 3m0s (no progress reported); the worker was killed and is replaced"},
+		{"a 10 MiB input with early progress is alive one step before its size-scaled budget",
+			10, []time.Duration{100 * time.Second}, 0, 230*time.Second - time.Nanosecond, "", true, ""},
+		{"a 10 MiB input with early progress is killed at its size-scaled budget",
+			10, []time.Duration{100 * time.Second}, 0, 230 * time.Second, "", false,
+			killed + "stalled: no progress within 3m50s (last progress: ocr page 1 of 280); the worker was killed and is replaced"},
+		{"a 10 MiB input is killed one stall window after progress past its budget",
+			10, []time.Duration{200 * time.Second}, 0, 180 * time.Second, "", false,
+			killed + "stalled: no progress within 3m0s (last progress: ocr page 1 of 280); the worker was killed and is replaced"},
+		{"a 10 MiB input is alive one step before the stall window after progress past its budget",
+			10, []time.Duration{200 * time.Second}, 0, 180*time.Second - time.Nanosecond, "", true, ""},
+		{"a line ending an OCR allowance brings the kill back to one stall window",
+			0, []time.Duration{170 * time.Second, 20 * time.Second}, -1, 180 * time.Second, "", false,
+			killed + "stalled: no progress within 3m0s (last progress: ocr page 2 of 280); the worker was killed and is replaced"},
+		{"a progress line that is not an object still keeps the worker alive",
+			0, []time.Duration{100 * time.Second}, 0, 179 * time.Second, `"page one"`, true, ""},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			converter, runner, fake := scriptedConverter(t)
+			input := poolInput(t, t.TempDir(), "paper.pdf")
+			if test.sizeMiB > 0 {
+				if err := os.Truncate(input, test.sizeMiB<<20); err != nil {
+					t.Fatal(err)
+				}
+			}
+			result := startConversion(converter, Request{Path: input, Kind: "pdf"})
+			worker := runner.next(t)
+			id := worker.request(t)
+			for index, gap := range test.reports {
+				fake.Advance(gap)
+				allowS := test.allowS
+				if allowS < 0 {
+					allowS = 0
+					if index == 0 {
+						allowS = 120
+					}
+				}
+				body, page := fmt.Sprintf(`{"stage":"ocr","page":%d,"pages":280,"allow_s":%g}`, index+1, allowS), index+1
+				if test.body != "" {
+					body, page = test.body, 0
+				}
+				worker.say(fmt.Sprintf(`{"id":%d,"progress":%s}`, id, body))
+				waitForProgress(t, converter, page)
+			}
+			fake.Advance(test.silence)
+			if test.answer {
+				worker.say(fmt.Sprintf(`{"id":%d,"ok":true,"markdown":"converted"}`, id))
+			}
+			got := ""
+			if err := conversionResult(t, result); err != nil {
+				got = err.Error()
+				if !errors.Is(err, ErrConverterTimeout) {
+					t.Fatalf("error %q is not ErrConverterTimeout", got)
+				}
+			}
+			if got != test.want {
+				t.Fatalf("conversion error\n got: %q\nwant: %q", got, test.want)
+			}
+		})
+	}
+}
+
+// TestConverterRemembersAKilledDocument: a document killed at its deadline is
+// answered from memory, without a worker, for an hour after its kill; other
+// bytes, other options, another harvester version or an expired hour convert
+// afresh.
+func TestConverterRemembersAKilledDocument(t *testing.T) {
+	t.Parallel()
+	const kill = "harvestpy conversion exceeded its deadline: stalled: no progress within 3m0s (no progress reported); " +
+		"the worker was killed and is replaced"
+	for _, test := range []struct {
+		name   string
+		later  time.Duration
+		change func(converter *Converter, request *Request)
+		want   string // "" is a fresh conversion on a new worker
+	}{
+		{"the same document within the hour", 59 * time.Minute, nil,
+			kill + " (killed at 2026-01-01T00:03:00Z, 59m0s ago; not run again: the same document with the same options " +
+				"is answered from memory for 1h0m0s after its kill)"},
+		{"one step before the hour", time.Hour - time.Nanosecond, nil,
+			kill + " (killed at 2026-01-01T00:03:00Z, 1h0m0s ago; not run again: the same document with the same options " +
+				"is answered from memory for 1h0m0s after its kill)"},
+		{"at the hour", time.Hour, nil, ""},
+		{"OCR asked", time.Minute, func(_ *Converter, request *Request) { request.OCR = true }, ""},
+		{"another OCR language", time.Minute, func(_ *Converter, request *Request) { request.OCRLang = "ja" }, ""},
+		{"another harvester version", time.Minute, func(converter *Converter, _ *Request) {
+			converter.pool.version = "0.0.0-other"
+		}, ""},
+		{"other bytes", time.Minute, func(_ *Converter, request *Request) {
+			if err := os.WriteFile(request.Path, []byte("%PDF other"), 0o600); err != nil {
+				panic(err)
+			}
+		}, ""},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			converter, runner, fake := scriptedConverter(t)
+			request := Request{Path: poolInput(t, t.TempDir(), "scan.pdf"), Kind: "pdf"}
+			result := startConversion(converter, request)
+			runner.next(t).request(t)
+			fake.Advance(180 * time.Second)
+			if err := conversionResult(t, result); err == nil || err.Error() != kill {
+				t.Fatalf("first conversion error = %v, want %q", err, kill)
+			}
+			fake.Advance(test.later)
+			if test.change != nil {
+				test.change(converter, &request)
+			}
+			result = startConversion(converter, request)
+			if test.want != "" {
+				err := conversionResult(t, result)
+				if err == nil || err.Error() != test.want || !errors.Is(err, ErrConverterTimeout) {
+					t.Fatalf("remembered conversion error\n got: %v\nwant: %q", err, test.want)
+				}
+				if starts := runner.started(); starts != 1 {
+					t.Fatalf("workers started = %d, want 1: a remembered kill starts none", starts)
+				}
+				return
+			}
+			worker := runner.next(t)
+			worker.say(fmt.Sprintf(`{"id":%d,"ok":true,"markdown":"converted"}`, worker.request(t)))
+			if err := conversionResult(t, result); err != nil {
+				t.Fatalf("fresh conversion: %v", err)
+			}
+			if starts := runner.started(); starts != 2 {
+				t.Fatalf("workers started = %d, want 2", starts)
+			}
+		})
 	}
 }

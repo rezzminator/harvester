@@ -19,6 +19,20 @@ import subprocess
 import sys
 from urllib.parse import urljoin, urlsplit
 
+# Threads one worker's compute engines may each run: the pool starts one worker
+# per 4 CPUs (converterPoolSize), so a full pool fits the machine. OpenMP
+# (torch), OpenBLAS and Accelerate (numpy, scipy) size their pools from these
+# variables when they load, and docling's default AcceleratorOptions reads
+# OMP_NUM_THREADS, so they are set before any engine is imported; a smaller
+# inherited value stands. The OCR pipeline names it explicitly
+# (_docling_ocr_converter), and onnxruntime, which reads none of these, gets it
+# per session (_onnxruntime_engine_limits).
+ENGINE_THREADS = 4
+for _engine_variable in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "VECLIB_MAXIMUM_THREADS"):
+    _inherited = os.environ.get(_engine_variable, "")
+    if not (_inherited.isdigit() and 0 < int(_inherited) <= ENGINE_THREADS):
+        os.environ[_engine_variable] = str(ENGINE_THREADS)
+
 
 def _quiet_stdout():
     return contextlib.redirect_stdout(sys.stderr)
@@ -1544,10 +1558,16 @@ def tidy_markdown(markdown: str) -> str:
     return "\n".join(output) + "\n" if output else ""
 
 
-def _pymupdf4llm_markdown(path: pathlib.Path, layout: bool, pages: list[int] | None = None) -> str:
+def _pymupdf4llm_markdown(
+    path: pathlib.Path, layout: bool, pages: list[int] | None = None, shared: dict | None = None
+) -> str:
+    """The Markdown of path's pages; shared (from _pdf_markdown_shared) carries
+    the legacy renderer's per-document setup from one page's call to the next."""
     import pymupdf4llm
 
     if hasattr(pymupdf4llm, "use_layout"):
+        if layout:
+            _onnxruntime_engine_limits()  # the layout model's sessions load with the switch
         pymupdf4llm.use_layout(layout)
     # Image bounding boxes can overlap caption glyphs outside the visible
     # picture. The legacy renderer drops those lines, even with force_text.
@@ -1555,11 +1575,62 @@ def _pymupdf4llm_markdown(path: pathlib.Path, layout: bool, pages: list[int] | N
     kwargs = {"use_ocr": False} if layout else {"ignore_images": True}
     if pages is not None:
         kwargs["pages"] = pages
+    source = str(path)
+    if shared is not None and not layout:
+        if "document" not in shared:
+            shared.update(_pymupdf4llm_legacy_setup(path))
+        if shared["document"] is not None:
+            source, kwargs["hdr_info"] = shared["document"], shared["headers"]
     with _quiet_stdout():
-        result = pymupdf4llm.to_markdown(str(path), **kwargs)
+        result = pymupdf4llm.to_markdown(source, **kwargs)
     if not isinstance(result, str):
         raise TypeError("PDF Markdown converter returned a non-text result")
     return result
+
+
+def _pymupdf4llm_legacy_setup(path: pathlib.Path) -> dict:
+    """The legacy renderer's per-document setup, done once for all its pages.
+
+    Each to_markdown call opens the file, bakes its forms and annotations, then
+    reads the spans of EVERY page (get_text("dict")) for its font-size header
+    table. Called page by page, a document paid pages squared span extractions,
+    and this PyMuPDF build wraps each span's MuPDF calls in a plain setjmp, which
+    macOS makes two system calls (sigprocmask, sigaltstack): 60% of a text PDF's
+    conversion. The same steps run here once, in to_markdown's order, and the
+    opened document and header table serve every page, so each page meets the
+    state its own call would have built and the Markdown is unchanged. A
+    document a second to_markdown call would bake again keeps one call per page.
+    """
+    import pymupdf
+    from pymupdf4llm.helpers.pymupdf_rag import IdentifyHeaders
+
+    document = pymupdf.open(str(path))
+    try:
+        def needs_bake() -> bool:
+            return bool(document.is_form_pdf or (document.is_pdf and document.has_annots()))
+
+        if needs_bake():
+            document.bake()
+        if needs_bake():
+            document.close()
+            return {"document": None, "headers": None}
+        with _quiet_stdout():
+            headers = IdentifyHeaders(document)
+    except BaseException:
+        document.close()
+        raise
+    return {"document": document, "headers": headers}
+
+
+@contextlib.contextmanager
+def _pdf_markdown_shared():
+    """One document's shared state for _pymupdf4llm_markdown, closed with the document."""
+    shared: dict = {}
+    try:
+        yield shared
+    finally:
+        if shared.get("document") is not None:
+            shared["document"].close()
 
 
 # A hyphen that only breaks a word across two lines: letters or digits on both
@@ -1789,13 +1860,21 @@ def convert_pdf(path: pathlib.Path, request: dict) -> str:
     # only those are OCR'd; the rest keep their text layer.
     layout = _PDF_LAYOUT or bool(request.get("ocr"))
     forced = _PDF_OCR or bool(request.get("ocr"))
-    with pymupdf.open(str(path)) as document:
-        flagged = [index for index, page in enumerate(document) if forced or ocr_page_needed(page_features(page))]
+    with pymupdf.open(str(path)) as document, _pdf_markdown_shared() as markdown_shared:
         page_count = document.page_count
+        flagged = []
+        for index, page in enumerate(document):
+            if forced or ocr_page_needed(page_features(page)):
+                flagged.append(index)
+            _progress("text-layer check", index + 1, page_count)
         parts, gaps = [], []
         ocr_pages, unstaged = {}, None
         if flagged:
             script, reason = choose_ocr_script(document, str(request.get("ocr_language") or ""))
+            # docling reads the flagged pages in one call that reports nothing
+            # until it returns, bounded by its own document_timeout: the pool
+            # waits that long past its stall window before the next report.
+            _progress("ocr", 0, len(flagged), ocr_timeout(len(flagged)))
             try:
                 ocr_pages, limits = _ocr_pages(document, flagged, script)
             except OCRModelsNotStaged as exc:
@@ -1813,7 +1892,7 @@ def convert_pdf(path: pathlib.Path, request: dict) -> str:
             markdown = ocr_pages.get(index, "")
             if index not in flagged:
                 try:
-                    markdown = _pymupdf4llm_markdown(path, layout, [index])
+                    markdown = _pymupdf4llm_markdown(path, layout, [index], markdown_shared)
                 except Exception as exc:  # one page's extraction never ends the document: its native text stands in
                     gaps.append(f"PDF page {index + 1}: Markdown extraction failed ({type(exc).__name__}: {exc})")
             markdown, losses = _pdf_checked_text(page, markdown, index in flagged)
@@ -1822,6 +1901,7 @@ def convert_pdf(path: pathlib.Path, request: dict) -> str:
             if index not in flagged and page.get_image_info():
                 images.append(index)
             parts.append(markdown)
+            _progress("markdown", index + 1, page_count)
         if flagged and len(flagged) == page_count and not readable and limits:
             raise unstaged or OCRUnavailable("; ".join(limits))
         if images:
@@ -2074,17 +2154,45 @@ def _script_limit(script: str) -> str:
     return ""
 
 
+def _onnxruntime_engine_limits() -> None:
+    """Every onnxruntime session a worker builds (RapidOCR's under docling, the
+    PDF layout model's in pymupdf.layout) runs at most ENGINE_THREADS intra-op
+    threads, which never spin idle. By default they spin after each run,
+    burning a core each while the engine waits on its caller, and their count
+    follows the host's cores; onnxruntime reads no environment variable for
+    either and neither library passes the switches, so onnxruntime's public
+    InferenceSession constructor is wrapped once to fill them in."""
+    import onnxruntime
+
+    session = onnxruntime.InferenceSession
+    build = session.__init__
+    if getattr(build, "engine_limits", False):
+        return
+
+    def init(self, path_or_bytes, sess_options=None, *args, **kwargs):
+        options = sess_options if sess_options is not None else onnxruntime.SessionOptions()
+        if not 0 < options.intra_op_num_threads <= ENGINE_THREADS:
+            options.intra_op_num_threads = ENGINE_THREADS
+        options.add_session_config_entry("session.intra_op.allow_spinning", "0")
+        options.add_session_config_entry("session.inter_op.allow_spinning", "0")
+        build(self, path_or_bytes, options, *args, **kwargs)
+
+    init.engine_limits = True
+    session.__init__ = init
+
+
 def _docling_ocr_converter(script: str, root: pathlib.Path, timeout: float | None):
     from docling.datamodel.accelerator_options import AcceleratorOptions
     from docling.datamodel.base_models import InputFormat
     from docling.datamodel.pipeline_options import PdfPipelineOptions
     from docling.document_converter import DocumentConverter, PdfFormatOption
 
+    _onnxruntime_engine_limits()
     options = PdfPipelineOptions(
         do_ocr=True,
         ocr_options=_ocr_options(script, root),
         do_table_structure=True,
-        accelerator_options=AcceleratorOptions(device="cpu", num_threads=4),
+        accelerator_options=AcceleratorOptions(device="cpu", num_threads=ENGINE_THREADS),
     )
     if timeout is not None:
         options.document_timeout = timeout
@@ -3477,6 +3585,23 @@ def _protocol_channels():
     return proto_in, proto_out
 
 
+# _PROGRESS reports one conversion's progress to the Go pool; main() sets it
+# around each convert request, None elsewhere (smoke, a direct call).
+_PROGRESS = None
+
+
+def _progress(stage: str, page: int, pages: int, allow_s: float = 0.0) -> None:
+    """Tell the Go pool the conversion is moving: page of pages finished in
+    stage. The pool kills a worker that reports nothing within its stall
+    window; allow_s widens the wait for the NEXT report, for a whole-document
+    engine call that reports nothing until it returns."""
+    if _PROGRESS is not None:
+        report = {"stage": stage, "page": page, "pages": pages}
+        if allow_s:
+            report["allow_s"] = allow_s
+        _PROGRESS(report)
+
+
 def _answer(proto_out, payload: dict, request_id) -> None:
     """Write one response line, echoing the request's id when it carried one:
     the Go pool discards a worker whose answer names another request."""
@@ -3486,6 +3611,7 @@ def _answer(proto_out, payload: dict, request_id) -> None:
 
 
 def main() -> int:
+    global _PROGRESS
     proto_in, proto_out = _protocol_channels()
     for line in proto_in:
         if not line.strip():
@@ -3501,7 +3627,11 @@ def main() -> int:
             elif request.get("op") == "stage_models":
                 result = stage_models(_model_root())
             else:
-                result = convert(request)
+                _PROGRESS = lambda report: _answer(proto_out, {"progress": report}, request_id)
+                try:
+                    result = convert(request)
+                finally:
+                    _PROGRESS = None
         except Exception as exc:
             # A malformed request or a crash outside convert() answers with the
             # same named shape convert()'s own failure branch uses, so the Go

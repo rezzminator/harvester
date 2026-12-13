@@ -2,6 +2,13 @@
 
 Every release of harvester. Versions follow [semantic versioning](https://semver.org); each release is the `main` commit tagged `v<version>`, with a GitHub release.
 
+## [0.5.4] — 2026-12-13
+
+### Fixed
+
+- A read answered from the failure memory shows the failure it repeats, with its own class, text and advice, plus a clause saying it was answered from memory and how long ago it failed, instead of the generic stored-result text with "Retry later".
+- A conversion is killed when it stops reporting progress or at the 30-minute ceiling, never earlier than its size-scaled deadline. A document killed at its deadline answers from memory for one hour without starting a worker. Each engine runs at most 4 threads without idle spinning, and a PDF's heading table is read once per document.
+
 ## [0.5.3] — 2026-12-06
 
 ### Fixed

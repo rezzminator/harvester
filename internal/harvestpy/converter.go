@@ -44,8 +44,8 @@ type Runtime struct {
 	// Workers bounds the live conversion workers (harvester.config.json
 	// convert.workers); 0 derives it from the CPUs and memory
 	// (converterPoolSize). Queue bounds the conversions waiting for one
-	// (convert.queue); 0 is eight per worker. Timeout is one conversion's base
-	// deadline and the longest a conversion waits in the queue
+	// (convert.queue); 0 is eight per worker. Timeout is one conversion's
+	// stall window (conversionStall) and the longest it waits in the queue
 	// (convert.timeoutSeconds); 0 is 180 s. IdleTimeout reaps a worker idle
 	// that long; 0 is 10 minutes.
 	Workers     int
@@ -327,8 +327,14 @@ func (converter *Converter) run(ctx context.Context, request Request) (Result, e
 	if err != nil {
 		return Result{}, fmt.Errorf("marshal harvestpy request: %w", err)
 	}
-	line, stderr, err := converter.request(ctx, body, requestBudget(converter.runtime, request))
+	key, err := converter.rememberedKill(request)
 	if err != nil {
+		return Result{}, err
+	}
+	line, stderr, err := converter.request(ctx, body, conversionStall(converter.runtime.Timeout),
+		requestBudget(converter.runtime, request))
+	if err != nil {
+		converter.rememberKill(key, request, err)
 		return Result{}, err
 	}
 	var response struct {
@@ -448,8 +454,7 @@ func (converter *Converter) Close() error {
 
 // Smoke invokes the same worker with a no-download import check.
 func (converter *Converter) Smoke(ctx context.Context) (map[string]any, error) {
-	budget := conversionBudget(converter.runtime.Timeout, false, 0)
-	line, stderr, err := converter.request(ctx, []byte(`{"op":"smoke"}`), budget)
+	line, stderr, err := converter.request(ctx, []byte(`{"op":"smoke"}`), conversionStall(converter.runtime.Timeout), 0)
 	if err != nil {
 		return nil, fmt.Errorf("harvestpy smoke subprocess: %w", err)
 	}
