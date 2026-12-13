@@ -504,6 +504,9 @@ var publicExportPermanent = map[string]bool{
 // PublicFailure retains only safe failure fields and the caller's input.
 // Receipt writers use this boundary when a failure occurs after FetchPublic.
 func PublicFailure(source string, result Result) Result {
+	if result.failedError != "" {
+		result.Error = result.failedError // classify the failure the memory repeats, not its suffix
+	}
 	kind := publicErrorKind(result)
 	out := Result{Source: PublicSourceLabel(source), Error: PublicFailureMessage(result), ErrorKind: kind, published: true}
 	out.RetryAfter = result.RetryAfter
@@ -608,6 +611,14 @@ func PublicFailureMessage(result Result) string {
 	if result.published {
 		return result.Error // the rungs it names left with the private result
 	}
+	note := result.memoryNote
+	if result.failedError != "" {
+		result.Error = result.failedError // the failure the memory repeats, without its suffix
+	}
+	return publicFailureBase(result) + note
+}
+
+func publicFailureBase(result Result) string {
 	kind := publicErrorKind(result)
 	switch kind {
 	case errorKindRefused:
