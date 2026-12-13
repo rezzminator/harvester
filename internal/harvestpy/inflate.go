@@ -27,8 +27,8 @@ func (converter *Converter) Inflate(ctx context.Context, codec, path, out string
 	if err != nil {
 		return fmt.Errorf("marshal harvestpy inflate request: %w", err)
 	}
-	budget := requestBudget(converter.runtime, Request{Path: path, Kind: codec})
-	line, stderr, err := converter.request(ctx, body, budget)
+	line, stderr, err := converter.request(ctx, body, conversionStall(converter.runtime.Timeout),
+		requestBudget(converter.runtime, Request{Path: path, Kind: codec}))
 	if err != nil {
 		return err
 	}

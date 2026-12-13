@@ -88,8 +88,8 @@ type HarvesterConvert struct {
 	// Queue bounds the conversions waiting for a worker before a new one is
 	// refused as busy; 0 is eight per worker.
 	Queue int
-	// Timeout is one conversion's base deadline, scaled up by the input's size
-	// and longest wait for a worker; 0 is 180 seconds.
+	// Timeout is one conversion's stall window (the longest a worker may go
+	// without reporting progress) and longest wait for a worker; 0 is 180 seconds.
 	Timeout time.Duration
 }
 

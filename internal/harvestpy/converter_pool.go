@@ -24,14 +24,16 @@ import (
 // quarter of the CPUs and of the memory, between one and eight workers.
 const (
 	defaultConversionTimeout = 180 * time.Second
-	conversionTimeoutPerMiB  = 15 * time.Second
-	ocrTimeoutPerMiB         = 60 * time.Second
 	maxConversionTimeout     = 30 * time.Minute
-	defaultIdleTimeout       = 10 * time.Minute
-	converterWorkerBytes     = uint64(2) << 30
-	maxDefaultWorkers        = 8
-	unknownMemoryWorkers     = 2
-	queuePerWorker           = 8
+	// conversionTimeoutPerMiB and ocrTimeoutPerMiB scale a conversion's first
+	// deadline (conversionBudget) by its input's whole MiB.
+	conversionTimeoutPerMiB = 15 * time.Second
+	ocrTimeoutPerMiB        = 60 * time.Second
+	defaultIdleTimeout      = 10 * time.Minute
+	converterWorkerBytes    = uint64(2) << 30
+	maxDefaultWorkers       = 8
+	unknownMemoryWorkers    = 2
+	queuePerWorker          = 8
 )
 
 // ErrConverterBusy is a conversion refused because every worker is busy and
@@ -42,8 +44,9 @@ const (
 // source's failure.
 var ErrConverterBusy = errors.New("harvestpy converter is saturated")
 
-// ErrConverterTimeout is a conversion that ran past its own deadline
-// (conversionBudget). Its worker is killed and replaced; the pool lives on.
+// ErrConverterTimeout is a conversion killed at its deadline: no progress
+// within its stall window, or still running at its ceiling (conversionStall,
+// conversionCeiling). Its worker is killed and replaced; the pool lives on.
 var ErrConverterTimeout = errors.New("harvestpy conversion exceeded its deadline")
 
 // ErrConverterDesync is a response line that is not JSON or answers another
@@ -66,25 +69,34 @@ func converterPoolSize(cpus int, memory uint64) int {
 	return max(1, min(size, maxDefaultWorkers))
 }
 
-// conversionBudget is one conversion's own deadline: base (0 is the default)
-// plus an allowance per whole MiB of input, larger under OCR, where a scanned
-// page costs seconds; capped at maxConversionTimeout, or at base when that is
-// larger.
-func conversionBudget(base time.Duration, ocr bool, size int64) time.Duration {
+// conversionStall is one conversion's stall window: the longest it may run
+// without reporting progress (a finished page; converter.py's _progress)
+// before its worker is killed. base is convert.timeoutSeconds; 0 is the
+// default. A conversion that reports no progress at all (a format without
+// pages) therefore gets exactly its first deadline, as before progress existed.
+func conversionStall(base time.Duration) time.Duration {
 	if base <= 0 {
-		base = defaultConversionTimeout
+		return defaultConversionTimeout
 	}
+	return base
+}
+
+// conversionBudget is one conversion's first deadline, the earliest it may be
+// killed however it progresses: base (0: the default) plus an allowance per
+// whole MiB of input, larger under OCR, where a scanned page costs seconds;
+// capped at maxConversionTimeout, or at base when that is larger. Progress only
+// ever extends it, up to the ceiling.
+func conversionBudget(base time.Duration, ocr bool, size int64) time.Duration {
+	base = conversionStall(base)
 	perMiB := conversionTimeoutPerMiB
 	if ocr {
 		perMiB = ocrTimeoutPerMiB
 	}
-	ceiling := max(base, maxConversionTimeout)
-	return min(base+time.Duration(size>>20)*perMiB, ceiling)
+	return min(base+time.Duration(size>>20)*perMiB, conversionCeiling(base))
 }
 
-// requestBudget is the deadline of one convert request: its input's size
-// scales the base, and OCR applies when the request or the configuration
-// (convert.pdfOcr, PDFs only) asks for it.
+// requestBudget is conversionBudget of one convert request: OCR applies when
+// the request or the configuration (convert.pdfOcr, PDFs only) asks for it.
 func requestBudget(runtime Runtime, request Request) time.Duration {
 	var size int64
 	if info, err := os.Stat(request.Path); err == nil {
@@ -92,6 +104,58 @@ func requestBudget(runtime Runtime, request Request) time.Duration {
 	}
 	ocr := request.OCR || (runtime.PDFOCR && strings.EqualFold(strings.TrimPrefix(request.Kind, "."), "pdf"))
 	return conversionBudget(runtime.Timeout, ocr, size)
+}
+
+// conversionCeiling is the most one conversion may run however steadily it
+// progresses: maxConversionTimeout, or its stall window when that is larger.
+func conversionCeiling(stall time.Duration) time.Duration {
+	return max(stall, maxConversionTimeout)
+}
+
+// conversionProgress is one progress line a worker writes before its answer:
+// Page of Pages finished in Stage. AllowS widens the wait for the next line
+// past the stall window, for a whole-document engine call (docling's OCR)
+// that reports nothing until it returns.
+type conversionProgress struct {
+	Stage  string  `json:"stage"`
+	Page   int     `json:"page"`
+	Pages  int     `json:"pages"`
+	AllowS float64 `json:"allow_s,omitempty"`
+}
+
+// conversionProgressOf answers the progress a response line carries: a line
+// with "progress" and no "ok" is a report, never the answer, even when its
+// body is not a progress object (its fields then read zero): taken as the
+// answer, it would leave the real answer unread for the worker's next request.
+func conversionProgressOf(line []byte) (conversionProgress, bool) {
+	var envelope struct {
+		OK       *bool           `json:"ok"`
+		Progress json.RawMessage `json:"progress"`
+	}
+	if json.Unmarshal(line, &envelope) != nil || envelope.OK != nil || envelope.Progress == nil {
+		return conversionProgress{}, false
+	}
+	var progress conversionProgress
+	if json.Unmarshal(envelope.Progress, &progress) != nil {
+		progress = conversionProgress{}
+	}
+	return progress, true
+}
+
+// conversionMark is a running conversion's last progress and when it came
+// (the clock's reading at the request's start before any came).
+type conversionMark struct {
+	progress conversionProgress
+	reported bool
+	at       time.Time
+}
+
+// String is the kill error's account of how far the conversion got.
+func (mark conversionMark) String() string {
+	if !mark.reported {
+		return "no progress reported"
+	}
+	return fmt.Sprintf("last progress: %s page %d of %d", mark.progress.Stage, mark.progress.Page, mark.progress.Pages)
 }
 
 // converterPool is the bounded set of conversion workers behind one
@@ -117,6 +181,12 @@ type converterPool struct {
 	// closed is a shared pool its registry forgot (releaseShared): it refuses
 	// every request and keeps no worker.
 	closed bool
+	// kills are the documents killed at their deadline in the last
+	// conversionKillMemory, by conversionKillKey (converter_killed.go).
+	kills map[string]conversionKill
+	// version is the conversion code's identity in a kill's key: another
+	// harvester version converts a remembered document afresh.
+	version string
 }
 
 // pooledWorker is one conversion worker process and its pool bookkeeping.
@@ -129,8 +199,10 @@ type pooledWorker struct {
 	idleSpell int
 	served    int
 	retired   bool
-	stopOnce  sync.Once
-	stopErr   error
+	// mark is the running request's last progress (exchange).
+	mark     atomic.Pointer[conversionMark]
+	stopOnce sync.Once
+	stopErr  error
 }
 
 // stop ends the worker's process once, however many paths reach it.
@@ -165,7 +237,7 @@ func newConverterPool(runtime Runtime) *converterPool {
 	}
 	return &converterPool{
 		runtime: runtime, clock: clock.Real, size: size, queueCap: queueCap, queueWait: queueWait, idleTTL: idleTTL,
-		all: map[*pooledWorker]struct{}{},
+		all: map[*pooledWorker]struct{}{}, kills: map[string]conversionKill{}, version: conversionVersion(),
 	}
 }
 
@@ -407,13 +479,16 @@ const (
 	workerUnreachable
 )
 
-// request runs one protocol request on a pooled worker under budget (0: the
-// caller's context alone bounds it). A request whose write never reached a
-// reused worker is retried once on a fresh worker in the same slot.
+// request runs one protocol request on a pooled worker under its stall window
+// (conversionStall; 0: the caller's context alone bounds it) and the ceiling
+// that window implies; it is never killed before first (conversionBudget),
+// however soon it reports progress. A request whose write never reached a reused worker is
+// retried once on a fresh worker in the same slot.
 func (converter *Converter) request(
 	ctx context.Context,
 	body []byte,
-	budget time.Duration,
+	stall time.Duration,
+	first time.Duration,
 ) (line []byte, tail string, returnErr error) {
 	pool := converter.pool
 	queuedAt := pool.clock.Now()
@@ -423,7 +498,7 @@ func (converter *Converter) request(
 	}
 	waited := pool.clock.Now().Sub(queuedAt)
 	for attempt := 0; ; attempt++ {
-		line, tail, verdict, err := pool.exchange(ctx, worker, body, budget, waited, depth)
+		line, tail, verdict, err := pool.exchange(ctx, worker, body, stall, first, waited, depth)
 		if verdict == workerUnreachable && attempt == 0 && ctx.Err() == nil {
 			if worker, err = pool.replace(worker); err != nil {
 				return nil, tail, err
@@ -440,13 +515,16 @@ func (converter *Converter) request(
 	}
 }
 
-// exchange writes one request line carrying a fresh id and reads its one
-// response line, both bounded by ctx and the request's own deadline.
+// exchange writes one request line carrying a fresh id and reads its
+// response: any progress lines, then the one answer line. ctx bounds it, and
+// under a stall window (0: none) so do the window, renewed by each progress
+// line, and the conversion's ceiling.
 func (pool *converterPool) exchange(
 	ctx context.Context,
 	worker *pooledWorker,
 	body []byte,
-	budget time.Duration,
+	stall time.Duration,
+	first time.Duration,
 	waited time.Duration,
 	depth int,
 ) (line []byte, tail string, verdict exchangeVerdict, returnErr error) {
@@ -459,7 +537,7 @@ func (pool *converterPool) exchange(
 	defer func() {
 		logged := returnErr
 		if errors.Is(returnErr, ErrConverterTimeout) {
-			logged = obs.Expected(returnErr) // the document outran its budget; the caller gets the failure
+			logged = obs.Expected(returnErr) // the document outran its deadline; the caller gets the failure
 		}
 		end(len(line), logged)
 	}()
@@ -467,59 +545,139 @@ func (pool *converterPool) exchange(
 	if err != nil {
 		return nil, "", workerHealthy, err
 	}
-	requestCtx := ctx
-	if budget > 0 {
-		var cancel context.CancelFunc
-		requestCtx, cancel = context.WithTimeout(ctx, budget)
-		defer cancel()
+	started := pool.clock.Now()
+	worker.mark.Store(&conversionMark{at: started})
+	ceiling := conversionCeiling(stall)
+	window := max(first, stall)
+	// A nil channel never fires: without a stall window ctx alone bounds it.
+	var stallC, ceilingC <-chan time.Time
+	var stallTimer clock.Timer
+	if stall > 0 {
+		stallTimer = pool.clock.NewTimer(window)
+		ceilingTimer := pool.clock.NewTimer(ceiling)
+		defer func() { stallTimer.Stop(); ceilingTimer.Stop() }()
+		stallC, ceilingC = stallTimer.C(), ceilingTimer.C()
 	}
-	interrupted := func() error {
-		if ctx.Err() == nil {
-			return fmt.Errorf("%w: no answer within %s; the worker was killed and is replaced",
-				ErrConverterTimeout, budget)
+	cancelled := func() error { return fmt.Errorf("harvestpy worker request cancelled: %w", ctx.Err()) }
+	ceilingHit := func() error {
+		return fmt.Errorf("%w: still running at its %s ceiling (%s); the worker was killed and is replaced",
+			ErrConverterTimeout, ceiling, worker.mark.Load())
+	}
+	// stalled answers the kill once the window since the last progress has
+	// passed and so has the first deadline since the start (progress only ever
+	// extends the time conversionBudget gave), else re-arms the timer for the
+	// rest: the timer is armed once per window, never per progress line.
+	deadlineAfter := func(progressAt time.Time) time.Time {
+		if firstDeadline := started.Add(first); firstDeadline.After(progressAt.Add(window)) {
+			return firstDeadline
 		}
-		return fmt.Errorf("harvestpy worker request cancelled: %w", ctx.Err())
+		return progressAt.Add(window)
+	}
+	stalled := func() error {
+		mark := worker.mark.Load()
+		deadline := deadlineAfter(mark.at)
+		if left := deadline.Sub(pool.clock.Now()); left > 0 {
+			stallTimer = pool.clock.NewTimer(left)
+			stallC = stallTimer.C()
+			return nil
+		}
+		return fmt.Errorf("%w: stalled: no progress within %s (%s); the worker was killed and is replaced",
+			ErrConverterTimeout, deadline.Sub(mark.at), mark)
 	}
 	writeResult := make(chan error, 1)
 	go func() {
 		_, err := worker.stdin.Write(payload)
 		writeResult <- err
 	}()
-	select {
-	case err := <-writeResult:
-		if err != nil {
-			stderr := stderrTail(worker.stderr.String())
-			verdict = workerBroken
-			if worker.served > 0 {
-				verdict = workerUnreachable
+	for written := false; !written; {
+		select {
+		case err := <-writeResult:
+			if err != nil {
+				stderr := stderrTail(worker.stderr.String())
+				verdict = workerBroken
+				if worker.served > 0 {
+					verdict = workerUnreachable
+				}
+				return nil, stderr, verdict, fmt.Errorf("harvestpy worker write failed: %w (stderr: %s)", err, stderr)
 			}
-			return nil, stderr, verdict, fmt.Errorf("harvestpy worker write failed: %w (stderr: %s)", err, stderr)
+			written = true
+		case <-ctx.Done():
+			return nil, "", workerBroken, cancelled()
+		case <-ceilingC:
+			return nil, "", workerBroken, ceilingHit()
+		case <-stallC:
+			if err := stalled(); err != nil {
+				return nil, "", workerBroken, err
+			}
 		}
-	case <-requestCtx.Done():
-		return nil, "", workerBroken, interrupted()
 	}
 	type readResult struct {
 		line []byte
 		err  error
 	}
-	read := make(chan readResult, 1)
+	reads := make(chan readResult)
+	done := make(chan struct{})
+	defer close(done)
 	go func() {
-		line, err := readLineBounded(worker.stdout, converterResponseLimit)
-		read <- readResult{line: bytes.TrimSpace(line), err: err}
+		for {
+			line, err := readLineBounded(worker.stdout, converterResponseLimit)
+			line = bytes.TrimSpace(line)
+			select {
+			case reads <- readResult{line: line, err: err}:
+			case <-done:
+				return
+			}
+			if _, progress := conversionProgressOf(line); err != nil || !progress {
+				return
+			}
+		}
 	}()
-	select {
-	case <-requestCtx.Done():
-		return nil, "", workerBroken, interrupted()
-	case response := <-read:
-		stderr := stderrTail(worker.stderr.String())
-		if response.err != nil {
-			return nil, stderr, workerBroken, fmt.Errorf("harvestpy worker read failed: %w (stderr: %s)",
-				response.err, stderr)
+	for {
+		select {
+		case <-ctx.Done():
+			return nil, "", workerBroken, cancelled()
+		case <-ceilingC:
+			return nil, "", workerBroken, ceilingHit()
+		case <-stallC:
+			if err := stalled(); err != nil {
+				return nil, "", workerBroken, err
+			}
+		case response := <-reads:
+			stderr := stderrTail(worker.stderr.String())
+			if response.err != nil {
+				return nil, stderr, workerBroken, fmt.Errorf("harvestpy worker read failed: %w (stderr: %s)",
+					response.err, stderr)
+			}
+			if err := checkResponseID(response.line, id); err != nil {
+				return nil, stderr, workerBroken, fmt.Errorf("%w: %v (stderr: %s)", ErrConverterDesync, err, stderr)
+			}
+			if progress, ok := conversionProgressOf(response.line); ok {
+				now := pool.clock.Now()
+				widest := window
+				window = stall
+				if progress.AllowS > 0 {
+					// Compared as seconds first: an allowance past the ceiling
+					// would overflow a Duration.
+					window = ceiling
+					if progress.AllowS < ceiling.Seconds() {
+						window = min(stall+time.Duration(progress.AllowS*float64(time.Second)), ceiling)
+					}
+				}
+				if window < widest && stallTimer != nil {
+					// The timer may be armed for a wider window (an OCR
+					// allowance) that this line ends: re-arm it for the new
+					// deadline, never before the first one.
+					stallTimer.Stop()
+					stallTimer = pool.clock.NewTimer(deadlineAfter(now).Sub(now))
+					stallC = stallTimer.C()
+				}
+				// Stored once the timer is re-armed: whoever sees this mark
+				// sees the deadline it implies.
+				worker.mark.Store(&conversionMark{progress: progress, reported: true, at: now})
+				continue
+			}
+			return response.line, stderr, workerHealthy, nil
 		}
-		if err := checkResponseID(response.line, id); err != nil {
-			return nil, stderr, workerBroken, fmt.Errorf("%w: %v (stderr: %s)", ErrConverterDesync, err, stderr)
-		}
-		return response.line, stderr, workerHealthy, nil
 	}
 }
 
