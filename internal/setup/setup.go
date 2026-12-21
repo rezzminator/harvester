@@ -13,6 +13,8 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/rezzminator/harvester/internal/binhome"
+	"github.com/rezzminator/harvester/internal/clock"
 	"github.com/rezzminator/harvester/internal/config"
 	"github.com/rezzminator/harvester/internal/daemon"
 	"github.com/rezzminator/harvester/internal/deps"
@@ -30,6 +32,8 @@ type operations struct {
 	// search ensures the managed web-search backend; offline never pulls.
 	search func(context.Context, config.Runtime, bool) searxng.Result
 	ensure func(context.Context, config.Runtime) error
+	// prune removes the superseded release binaries.
+	prune func(config.Runtime) binhome.Report
 }
 
 func Run(ctx context.Context, runtime config.Runtime, offline bool, stdout, stderr io.Writer) int {
@@ -47,6 +51,13 @@ func Run(ctx context.Context, runtime config.Runtime, offline bool, stdout, stde
 				return searxng.Result{State: searxng.StateFailed, Detail: err.Error()}
 			}
 			return manager.Ensure(ctx)
+		},
+		prune: func(cfg config.Runtime) binhome.Report {
+			executable, err := os.Executable()
+			if err != nil {
+				return binhome.Report{Failed: []binhome.Failure{{Path: "", Err: err}}}
+			}
+			return binhome.Prune(binhome.Options{Clock: clock.Real, Home: cfg.Paths.Home, Executable: executable})
 		},
 		ensure: func(ctx context.Context, cfg config.Runtime) error {
 			if cfg.Config.Harvester.External.Enabled {
@@ -144,6 +155,7 @@ func run(ctx context.Context, cfg config.Runtime, offline bool, stdout io.Writer
 	if !report.Healthy {
 		return fmt.Errorf("new conversion environment is not healthy")
 	}
+	pruneStage(ops.prune(cfg), stdout)
 	searchStage(ctx, cfg, offline, stdout, ops.search)
 	if cfg.Config.Harvester.External.Enabled {
 		if err := ops.service(ctx, cfg); err != nil {
@@ -155,6 +167,17 @@ func run(ctx context.Context, cfg config.Runtime, offline bool, stdout io.Writer
 	}
 	fmt.Fprintln(stdout, "setup: conversion healthy; gateway service configured; daemon ready")
 	return nil
+}
+
+// pruneStage says what the binary prune removed and what it could not; a
+// failure costs only the disk it would have freed.
+func pruneStage(report binhome.Report, stdout io.Writer) {
+	for _, removed := range report.Removed {
+		fmt.Fprintf(stdout, "setup: removed superseded binary path=%s bytes=%d\n", removed.Path, removed.Bytes)
+	}
+	for _, failed := range report.Failed {
+		fmt.Fprintf(stdout, "setup: warning: superseded binary not pruned path=%s err=%v\n", failed.Path, failed.Err)
+	}
 }
 
 // searchStage readies web search before the daemon refresh, so the refreshed

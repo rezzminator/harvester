@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/rezzminator/harvester/internal/binhome"
 	"github.com/rezzminator/harvester/internal/config"
 	"github.com/rezzminator/harvester/internal/harvestpy"
 	"github.com/rezzminator/harvester/internal/paths"
@@ -52,6 +53,7 @@ func fixtureOperations(t *testing.T, root string, failHealth bool) operations {
 			return searxng.Result{State: searxng.StateNoDocker, Detail: "fixture: no Docker"}
 		},
 		ensure: func(context.Context, config.Runtime) error { return nil },
+		prune:  func(config.Runtime) binhome.Report { return binhome.Report{} },
 	}
 }
 
@@ -64,14 +66,23 @@ func TestSetupOfflineProvisionsAndRerunsIdempotently(t *testing.T) {
 		result.Pruned.Failed = []harvestpy.PruneFailure{{Path: "/state/env/old.backup", Err: errors.New("permission denied")}}
 		return result, err
 	}
+	ops.prune = func(config.Runtime) binhome.Report {
+		return binhome.Report{
+			Removed: []binhome.Pruned{{Path: "/share/bin/0.1.0", Bytes: 2048}},
+			Failed:  []binhome.Failure{{Path: "/share/bin/0.2.0", Err: errors.New("device busy")}},
+		}
+	}
 	var stdout strings.Builder
 	if err := run(t.Context(), cfg, true, &stdout, ops); err != nil {
 		t.Fatal(err)
 	}
 	// A prune that failed costs only the disk it would have freed: setup goes on and says so.
 	const warning = "setup: warning: superseded environment not pruned path=/state/env/old.backup err=permission denied\n"
-	if !strings.Contains(stdout.String(), warning) || !strings.HasSuffix(stdout.String(), "daemon ready\n") {
-		t.Fatalf("setup output = %q, want the line %q and a finished setup", stdout.String(), warning)
+	const binaries = "setup: removed superseded binary path=/share/bin/0.1.0 bytes=2048\n" +
+		"setup: warning: superseded binary not pruned path=/share/bin/0.2.0 err=device busy\n"
+	if !strings.Contains(stdout.String(), warning) || !strings.Contains(stdout.String(), binaries) ||
+		!strings.HasSuffix(stdout.String(), "daemon ready\n") {
+		t.Fatalf("setup output = %q, want the lines %q and %q and a finished setup", stdout.String(), warning, binaries)
 	}
 	if err := run(t.Context(), cfg, true, io.Discard, ops); err != nil {
 		t.Fatalf("idempotent rerun: %v", err)

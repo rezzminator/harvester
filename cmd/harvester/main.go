@@ -14,7 +14,9 @@ import (
 	"time"
 
 	"github.com/rezzminator/harvester/internal/ask"
+	"github.com/rezzminator/harvester/internal/binhome"
 	"github.com/rezzminator/harvester/internal/cli"
+	"github.com/rezzminator/harvester/internal/clock"
 	"github.com/rezzminator/harvester/internal/config"
 	"github.com/rezzminator/harvester/internal/daemon"
 	"github.com/rezzminator/harvester/internal/doctor"
@@ -84,6 +86,7 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 				return 2
 			}
 			installping.Start(ctx, installping.Settings{Version: version})
+			pruneBinaries(ctx, runtime.Paths.Home)
 			err := serveStdio(ctx, runtime, stdin, stdout, stderr)
 			if errors.Is(err, context.Canceled) {
 				return 0
@@ -178,4 +181,38 @@ func serveGateway(ctx context.Context, runtime config.Runtime, stdout, stderr io
 		return 1
 	}
 	return 0
+}
+
+// pruneBinaries stamps this binary's version directory as used now, then
+// prunes the superseded ones off the start's path: the listing and the process
+// table are read in the background, one row logged per removal, one warning
+// per failure. It never fails the start.
+func pruneBinaries(ctx context.Context, home string) {
+	executable, err := os.Executable()
+	if err != nil {
+		obs.Logger(ctx).Warn("binhome.prune.failed", "path", "", obs.FieldErr, err.Error())
+		return
+	}
+	options := binhome.Options{Clock: clock.Real, Home: home, Executable: executable}
+	if err := binhome.Stamp(options); err != nil {
+		obs.Logger(ctx).Warn("binhome.prune.failed", "path", binhome.Root(home), obs.FieldErr, err.Error())
+	}
+	go logPrune(ctx, options)
+}
+
+// logPrune runs one prune and logs one row per removal and one warning per
+// failure; a panic is logged, never fatal to the server it runs beside.
+func logPrune(ctx context.Context, options binhome.Options) {
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			obs.Logger(ctx).Warn("binhome.prune.failed", "path", binhome.Root(options.Home), obs.FieldErr, obs.Recovered("binhome prune", recovered).Error())
+		}
+	}()
+	report := binhome.Prune(options)
+	for _, removed := range report.Removed {
+		obs.Logger(ctx).Info("binhome.pruned", "path", removed.Path, "bytes", removed.Bytes)
+	}
+	for _, failed := range report.Failed {
+		obs.Logger(ctx).Warn("binhome.prune.failed", "path", failed.Path, obs.FieldErr, failed.Err.Error())
+	}
 }

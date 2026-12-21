@@ -18,9 +18,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/rezzminator/harvester/internal/binhome"
+	"github.com/rezzminator/harvester/internal/clock"
 	"github.com/rezzminator/harvester/internal/config"
 	"github.com/rezzminator/harvester/internal/daemon"
 	"github.com/rezzminator/harvester/internal/harvestmcp"
+	"github.com/rezzminator/harvester/internal/obs"
 	"github.com/rezzminator/harvester/internal/paths"
 	"github.com/rezzminator/harvester/internal/testjail"
 )
@@ -430,5 +433,47 @@ func TestStatusReportsUnsafeCleanupAsFailure(t *testing.T) {
 		if !strings.Contains(stdout.String(), "draining") {
 			t.Fatalf("status omitted drain state: %s", &stdout)
 		}
+	}
+}
+
+func TestLogPruneLogsRemovedAndFailedBinaries(t *testing.T) {
+	now := time.Date(2026, 12, 21, 12, 0, 0, 0, time.UTC)
+	root := t.TempDir()
+	t.Setenv("HARVESTER_HOME", root)
+	old := filepath.Join(root, "bin", "1.0.0")
+	own := filepath.Join(root, "bin", "2.0.0")
+	for dir, age := range map[string]time.Duration{old: 30 * 24 * time.Hour, own: 0} {
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "harvester"), []byte("1234"), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chtimes(dir, now.Add(-age), now.Add(-age)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ctx, recorder := obs.Test(t)
+	logPrune(ctx, binhome.Options{Clock: clock.NewFake(now), Executable: filepath.Join(own, "harvester")})
+	records := recorder.Records()
+	if len(records) != 1 || records[0].Level != "INFO" || records[0].Message != "binhome.pruned" ||
+		records[0].Fields["path"] != old || records[0].Fields["bytes"] != float64(4) {
+		t.Fatalf("records = %+v, want one INFO binhome.pruned path=%s bytes=4 (log %s)", records, old, recorder.Raw())
+	}
+
+	// A binary home whose bin/ cannot be listed is one warning, never a failed start.
+	broken := t.TempDir()
+	t.Setenv("HARVESTER_HOME", broken)
+	bin := filepath.Join(broken, "bin")
+	if err := os.WriteFile(bin, []byte("not a directory"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	_, listErr := os.ReadDir(bin)
+	ctx, recorder = obs.Test(t)
+	logPrune(ctx, binhome.Options{Clock: clock.NewFake(now)})
+	records = recorder.Records()
+	if listErr == nil || len(records) != 1 || records[0].Level != "WARN" || records[0].Message != "binhome.prune.failed" ||
+		records[0].Fields["path"] != bin || records[0].Fields[obs.FieldErr] != listErr.Error() {
+		t.Fatalf("records = %+v, want one WARN binhome.prune.failed path=%s err=%v (log %s)", records, bin, listErr, recorder.Raw())
 	}
 }

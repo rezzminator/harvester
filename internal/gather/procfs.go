@@ -1,4 +1,3 @@
-// Package gather exposes only process liveness needed by environment pruning.
 package gather
 
 import (
