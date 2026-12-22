@@ -11,11 +11,11 @@ import (
 	"io"
 	"io/fs"
 	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"time"
 
+	"github.com/rezzminator/harvester/internal/binhome"
 	"github.com/rezzminator/harvester/internal/config"
 	"github.com/rezzminator/harvester/internal/daemon"
 	"github.com/rezzminator/harvester/internal/harvestmcp"
@@ -32,26 +32,12 @@ var (
 	probeSearch      = searxng.ProbeJSON
 )
 
-// stableLink is the stable link the plugin's launcher publishes,
-// {HARVESTER_HOME:-$HOME/.local/share/harvester}/bin/harvester, as
-// plugins/harvester/libexec/harvester spells it.
-func stableLink(home string) string { return filepath.Join(installRoot(home), "bin", "harvester") }
-
-// installRoot is where the plugin's launcher installs release binaries and takes its .install.lock:
-// {HARVESTER_HOME:-$HOME/.local/share/harvester}.
-func installRoot(home string) string {
-	if root := os.Getenv("HARVESTER_HOME"); root != "" {
-		return root
-	}
-	return filepath.Join(home, ".local", "share", "harvester")
-}
-
 func printBinaryDoctor(stdout io.Writer, runtime config.Runtime) int {
 	path, err := executable()
 	if err != nil {
 		path = "unknown (" + err.Error() + ")"
 	}
-	link := stableLink(runtime.Paths.Home)
+	link := binhome.StableLink(runtime.Paths.Home)
 	row := fmt.Sprintf("doctor: binary version=%s path=%s link=%s", runtime.Version, path, link)
 	target, err := os.Readlink(link)
 	if errors.Is(err, fs.ErrNotExist) {

@@ -2,6 +2,12 @@
 
 Every release of harvester. Versions follow [semantic versioning](https://semver.org); each release is the `main` commit tagged `v<version>`, with a GitHub release.
 
+## [0.6.0] — 2026-12-22
+
+### Added
+
+- Binary-home version directories unused for 7 days are pruned: `harvester mcp` stamps its own version and prunes in the background, and `harvester setup` prunes and prints what it removed. The running binary's directory, the stable link's target, a directory a live process runs from and an installing one are kept.
+
 ## [0.5.4] — 2026-12-13
 
 ### Fixed

@@ -23,6 +23,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/rezzminator/harvester/internal/binhome"
 	"github.com/rezzminator/harvester/internal/config"
 	"github.com/rezzminator/harvester/internal/paths"
 	"github.com/rezzminator/harvester/internal/pluginlog"
@@ -128,7 +129,7 @@ func Contract(args []string, stdout, stderr io.Writer, version string, now time.
 	lines := contractLogDir(dir)
 	lines = append(lines, contractLevel(dir, "errors", since)...)
 	lines = append(lines, contractLevel(dir, "warnings", since)...)
-	lines = append(lines, contractLock(filepath.Join(installRoot(home), ".install.lock"), now)...)
+	lines = append(lines, contractLock(filepath.Join(binhome.Root(home), ".install.lock"), now)...)
 	lines = append(lines, contractLogSize(dir)...)
 	lines = append(lines, contractPlugin(home, version)...)
 	var out strings.Builder
