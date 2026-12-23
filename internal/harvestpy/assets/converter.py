@@ -150,11 +150,16 @@ def convert_html(path: pathlib.Path, base_url: str = "") -> str:
     _keep_quotes_in_list_items()
     _keep_share_word_headings()
     _keep_extensionless_images()
+    _keep_short_repeats()
     raw = _decode_html(path.read_bytes())
     tree = load_html(raw)
     islands = _Islands(raw)
     if tree is not None:
         base = _document_base(tree, base_url)
+        # Links are resolved here (_absolutize): trafilatura would resolve them
+        # again, fragments included, and raises on a <base> it cannot parse.
+        for element in tree.xpath("//base"):
+            element.drop_tree()
         scholarly = bool(tree.xpath(_CITATION_TITLE))
         _drop_hidden(tree)
         _drop_repeated_excerpts(tree)
@@ -172,6 +177,7 @@ def convert_html(path: pathlib.Path, base_url: str = "") -> str:
         _wrap_linked_runs(tree)
         _phrasing_paragraphs_as_text(tree)
         _inline_code_as_text(tree)
+        _drop_unshown(tree)
     with _quiet_stdout():
         document = trafilatura.bare_extraction(
             tree if tree is not None else raw,
@@ -189,6 +195,43 @@ def convert_html(path: pathlib.Path, base_url: str = "") -> str:
     body = _restore_islands(body, islands)
     _RESULT_META.update(html_metadata(raw))
     return tidy_markdown(body)
+
+
+# trafilatura's recovery pass collapses elements of identical text at any length
+# (upstream's accepted cost): a manual's "The redirection operator" before each
+# example, or the "or" between two synopses, stayed once. A text too short to be
+# an extraction artifact (MIN_DUPLICATE_LENGTH, the bound its other dedup steps
+# use) equals only itself during that pass; what the main pass took is still
+# skipped through the elements it consumed.
+_SHORT_REPEATS_KEPT = False
+
+
+class _OwnText(str):
+    __eq__ = object.__eq__
+    __hash__ = object.__hash__
+
+
+def _keep_short_repeats() -> None:
+    global _SHORT_REPEATS_KEPT
+    if _SHORT_REPEATS_KEPT:
+        return
+    from trafilatura import main_extractor
+
+    recover, elem_text = main_extractor.recover_wild_text, main_extractor._elem_text
+
+    def own_short_text(element):
+        text = elem_text(element)
+        return text if len(text) > main_extractor.MIN_DUPLICATE_LENGTH else _OwnText(text)
+
+    def recover_keeping_short_repeats(*args, **kwargs):
+        main_extractor._elem_text = own_short_text
+        try:
+            return recover(*args, **kwargs)
+        finally:
+            main_extractor._elem_text = elem_text
+
+    main_extractor.recover_wild_text = recover_keeping_short_repeats
+    _SHORT_REPEATS_KEPT = True
 
 
 # trafilatura prunes the main-content subtree it selected by link density:
@@ -209,7 +252,7 @@ def _keep_linked_blocks() -> None:
         return
     from lxml.etree import XPath
     from trafilatura import main_extractor
-    from trafilatura.xpaths import regexpNS
+    from trafilatura.xpaths import REGEXP_NS
 
     prune = main_extractor.delete_by_link_density
 
@@ -229,7 +272,7 @@ def _keep_linked_blocks() -> None:
     pattern = discard[0].path
     if "|next-|" not in pattern:
         raise RuntimeError("trafilatura's discard pattern no longer holds '|next-|'; re-check the class anchor")
-    discard[0] = XPath(pattern.replace("|next-|", r"|(?:^|\s)next-|"), namespaces={"re": regexpNS})
+    discard[0] = XPath(pattern.replace("|next-|", r"|(?:^|\s)next-|"), namespaces={"re": REGEXP_NS})
     _LINKED_BLOCKS_KEPT = True
 
 
@@ -248,13 +291,13 @@ def _keep_marked_blocks() -> None:
         return
     from lxml.etree import XPath
     from trafilatura import main_extractor
-    from trafilatura.xpaths import regexpNS
+    from trafilatura.xpaths import REGEXP_NS
 
     discard = main_extractor.OVERALL_DISCARD_XPATH
     pattern = discard[0].path
     if "re:test(@class," not in pattern:
         raise RuntimeError("trafilatura's discard pattern no longer tests the class; re-check the keep mark")
-    discard[0] = XPath(pattern.rstrip() + f"[not(ancestor-or-self::*[@{_KEEP}])]", namespaces={"re": regexpNS})
+    discard[0] = XPath(pattern.rstrip() + f"[not(ancestor-or-self::*[@{_KEEP}])]", namespaces={"re": REGEXP_NS})
     _KEPT_BLOCKS_PATCHED = True
 
 
@@ -324,7 +367,7 @@ def _extract_comments_as_content() -> None:
                 main_extractor.delete_element(subtree, keep_tail=False)
                 break
         text = " ".join(comments_body.itertext()).strip()
-        return comments_body, text, len(text), tree
+        return comments_body, text, tree
 
     core.extract_comments = extract_comments
     _COMMENTS_AS_CONTENT = True
@@ -346,36 +389,37 @@ def _keep_quotes_in_list_items() -> None:
     from trafilatura import main_extractor as me
 
     nested = me.process_nested_elements
-    if not {"handle_lists", "handle_textnode", "add_sub_element"} <= set(nested.__code__.co_names):
+    if not {"handle_lists", "handle_textnode", "define_newelem", "_append_block"} <= set(nested.__code__.co_names):
         raise RuntimeError("trafilatura's process_nested_elements changed its handlers; re-check the list-item quote hook")
 
     def process_nested_elements(child, new_child_elem, options):
         new_child_elem.text = child.text
         for subelem in child.iterdescendants("*"):
             if subelem.tag == "list":
-                processed_subchild = me.handle_lists(subelem, options)
-                if processed_subchild is not None:
-                    new_child_elem.append(processed_subchild)
+                me._append_block(new_child_elem, me.handle_lists(subelem, options), subelem)
             elif subelem.tag == "quote" and not me.is_code_block_element(subelem):
                 quote = Element("quote")
                 process_nested_elements(subelem, quote, options)
-                if (quote.text or "").strip() or len(quote):
-                    if (subelem.tail or "").strip():
-                        quote.tail = subelem.tail
-                    new_child_elem.append(quote)
+                me._append_block(new_child_elem, quote if (quote.text or "").strip() or len(quote) else None, subelem)
+            elif subelem.tag == "p" and len(subelem) > 0:
+                me._append_block(new_child_elem, me.handle_paragraphs(subelem, me._QUOTE_TAGS, options), subelem)
+            elif subelem.tag == "graphic":
+                me._append_block(new_child_elem, me.handle_image(subelem, options), subelem)
+            elif subelem.tag in me.INLINE_CARRIED:
+                me.define_newelem(subelem, new_child_elem, keep_children=True)
             else:
-                processed_subchild = me.handle_textnode(subelem, options, comments_fix=False)
-                if processed_subchild is not None:
-                    me.add_sub_element(new_child_elem, subelem, processed_subchild)
+                if len(subelem) > 0 and (subelem.tail or "").strip():
+                    subelem[-1].tail, subelem.tail = f"{subelem[-1].tail or ''}{subelem.tail}", None
+                me.define_newelem(me.handle_textnode(subelem, options, comments_fix=False), new_child_elem)
             subelem.tag = "done"
 
     me.process_nested_elements = process_nested_elements
     _QUOTES_IN_ITEMS_KEPT = True
 
 
-# An element the reader never sees is never written. trafilatura's own discard
-# pattern already drops aria-hidden="true" and an inline display:none or
-# visibility:hidden, and its tree cleaning drops <noscript>; it strips a
+# An element the reader never sees is never written. aria-hidden="true" and an
+# inline display:none or visibility:hidden are _drop_unshown's, and trafilatura's
+# tree cleaning drops <noscript>; it strips a
 # <template> tag but keeps the inert markup inside, and the HTML `hidden`
 # attribute is in neither — GitHub's "Uh oh! There was an error while loading"
 # box beside every comment. hidden="until-found" is text a find-in-page
@@ -387,6 +431,24 @@ def _drop_hidden(tree) -> None:
             continue
         if element.tag == "template" or (element.get("hidden") or "").strip().casefold() != "until-found":
             element.drop_tree()
+
+
+# What aria-hidden or an inline style hides. trafilatura's discard drops it from
+# its own extraction, but the fallback it compares against reads it back, so it
+# leaves the tree before either runs. Last: a page's math is read out of a
+# display:none span first. trafilatura's guard stays: a page hidden as a whole
+# (a script reveals it) is kept.
+_UNSHOWN = (
+    "//body//*[@aria-hidden='true' or contains(translate(@style, ' ', ''), 'display:none')"
+    " or contains(translate(@style, ' ', ''), 'visibility:hidden')]"
+)
+
+
+def _drop_unshown(tree) -> None:
+    from lxml.etree import XPath
+    from trafilatura.htmlprocessing import prune_unwanted_nodes
+
+    prune_unwanted_nodes(tree, [XPath(_UNSHOWN)], with_backup=True)
 
 
 # A comment or card that shows its text in full may also carry an excerpt of
@@ -467,57 +529,47 @@ def _repeats(text: str, rest: str) -> bool:
     return covered * 2 >= len(text)
 
 
-# trafilatura keeps an <img> only when its src ends in an image file extension
-# (utils.is_image_file), tested twice: the text-node probe
-# (htmlprocessing.is_image_element) and the image handler
-# (main_extractor.handle_image). An image served through a proxy or a CDN
-# endpoint has none — PyPI rewrites every README image to a pypi-camo URL — so
-# a README's badges and its closing row of linked logos were dropped whole. An
-# image the author described (a non-empty alt) with a web src passes both; an
-# undescribed extensionless src (a tracking pixel) still does not.
+# trafilatura reads an image's source through utils.image_src, which takes only
+# a URL ending in an image file extension. An image served through a proxy or a
+# CDN endpoint has none — PyPI rewrites every README image to a pypi-camo URL —
+# so a README's badges and its closing row of linked logos were dropped whole.
+# An image the author described (a non-empty alt) with a web src is one too; an
+# undescribed extensionless src (a tracking pixel) still is not.
 _EXTENSIONLESS_IMAGES_KEPT = False
 _WEB_SRC = re.compile(r"^(?:https?:)?//\S+$")
 
 
-def _described_web_src(element) -> str:
+def _described_web_src(element) -> str | None:
     if element is None or not " ".join((element.get("alt") or "").split()):
-        return ""
-    return next((element.get(attr, "") for attr in ("data-src", "src") if _WEB_SRC.match(element.get(attr, ""))), "")
+        return None
+    src = next((element.get(attr, "") for attr in ("data-src", "src") if _WEB_SRC.match(element.get(attr, ""))), "")
+    return ("https:" + src if src.startswith("//") else src) or None
 
 
 def _keep_extensionless_images() -> None:
     global _EXTENSIONLESS_IMAGES_KEPT
     if _EXTENSIONLESS_IMAGES_KEPT:
         return
-    from lxml.etree import Element
     from trafilatura import htmlprocessing, main_extractor
 
     keep = main_extractor.handle_image
-    probe = getattr(htmlprocessing, "is_image_element", None)
-    if "is_image_file" not in keep.__code__.co_names:
-        raise RuntimeError("trafilatura's handle_image no longer tests is_image_file; re-check the image hook")
-    if probe is None or "is_image_element" not in htmlprocessing.handle_textnode.__code__.co_names:
-        raise RuntimeError("trafilatura's handle_textnode no longer tests is_image_element; re-check the image hook")
+    source = main_extractor.image_src
+    if "image_src" not in keep.__code__.co_names:
+        raise RuntimeError("trafilatura's handle_image no longer reads image_src; re-check the image hook")
+    if "image_src" not in htmlprocessing.handle_textnode.__code__.co_names:
+        raise RuntimeError("trafilatura's handle_textnode no longer reads image_src; re-check the image hook")
+
+    def image_src(element):
+        return source(element) or _described_web_src(element)
 
     def handle_image(element, options=None):
         kept = keep(element, options)
-        if kept is not None and element is not None and element.get(_LINK_TARGET):
+        if kept is not None and element.get(_LINK_TARGET):
             kept.set(_LINK_TARGET, element.get(_LINK_TARGET))
-        src = _described_web_src(element)
-        if kept is not None or not src:
-            return kept
-        graphic = Element(element.tag)
-        if target := element.get(_LINK_TARGET):
-            graphic.set(_LINK_TARGET, target)
-        graphic.set("src", "https:" + src if src.startswith("//") else src)
-        graphic.set("alt", " ".join(element.get("alt").split()))
-        if title := element.get("title"):
-            graphic.set("title", title)
-        graphic.tail = element.tail
-        return graphic
+        return kept
 
+    main_extractor.image_src = htmlprocessing.image_src = image_src
     main_extractor.handle_image = handle_image
-    htmlprocessing.is_image_element = lambda element: probe(element) or bool(_described_web_src(element))
     _EXTENSIONLESS_IMAGES_KEPT = True
 
 

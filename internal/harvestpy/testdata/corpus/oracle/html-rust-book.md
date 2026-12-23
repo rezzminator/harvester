@@ -10,4 +10,4 @@ Several community [translations](appendix-06-translation.html) are also availabl
 
 This text is available in [paperback and ebook format from No Starch Press](https://nostarch.com/rust-programming-language-3rd-edition).
 
-> 🚨 Want a more interactive learning experience? Try out a different version of the Rust Book, featuring: quizzes, highlighting, visualizations, and more:[https://rust-book.cs.brown.edu](https://rust-book.cs.brown.edu)
+> **🚨 Want a more interactive learning experience? Try out a different version of the Rust Book, featuring: quizzes, highlighting, visualizations, and more**: [https://rust-book.cs.brown.edu](https://rust-book.cs.brown.edu)

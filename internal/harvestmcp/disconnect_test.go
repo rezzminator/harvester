@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/rezzminator/harvester/internal/testjail"
 )
 
 // mcpPost sends one JSON-RPC body to endpoint over streamable HTTP under ctx,
@@ -87,7 +89,7 @@ func TestHarvesterToolStopsWhenTheClientDisconnects(t *testing.T) {
 	}()
 	select {
 	case <-started:
-	case <-time.After(5 * time.Second):
+	case <-time.After(testjail.HangLimit):
 		t.Fatal("the tool call never reached the handler")
 	}
 	disconnect()
@@ -96,7 +98,7 @@ func TestHarvesterToolStopsWhenTheClientDisconnects(t *testing.T) {
 		if !errors.Is(cause, errClientGone) {
 			t.Fatalf("tool context ended with %v, want errClientGone", cause)
 		}
-	case <-time.After(5 * time.Second):
+	case <-time.After(testjail.HangLimit):
 		t.Fatal("the tool's context outlived the client's disconnect")
 	}
 }

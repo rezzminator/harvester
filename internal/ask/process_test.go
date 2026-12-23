@@ -86,11 +86,11 @@ func TestProcessReportsMissingCrashTimeoutAndEmpty(t *testing.T) {
 		{
 			"crash", "cat >/dev/null\nprintf 'fixture failure' >&2\nprintf 'page body quoted' \nexit 7\n",
 			`claude ask failed: exit status 7; stderr tail "fixture failure"; stdout tail "page body quoted"`,
-			`claude ask failed: exit status 7; stderr tail "fixture failure"`, time.Second,
+			`claude ask failed: exit status 7; stderr tail "fixture failure"`, testjail.HangLimit,
 		},
 		{
 			"empty", "cat >/dev/null\nprintf '%s' '{\"result\":\"\"}'\n", "claude ask failed: cc headless output contains no answer",
-			"claude ask failed: cc headless output contains no answer", time.Second,
+			"claude ask failed: cc headless output contains no answer", testjail.HangLimit,
 		},
 		{
 			"timeout", "cat >/dev/null\nsleep 30 &\nwait\n", "claude ask timed out after 25ms: context deadline exceeded",
@@ -99,7 +99,7 @@ func TestProcessReportsMissingCrashTimeoutAndEmpty(t *testing.T) {
 		{
 			"stdout overflow", fmt.Sprintf("cat >/dev/null\nhead -c %d /dev/zero\n", maxCapturedOutput+1),
 			"claude ask failed: normalized headless output exceeded the 8388608-byte capture limit",
-			"claude ask failed: normalized headless output exceeded the 8388608-byte capture limit", 30 * time.Second,
+			"claude ask failed: normalized headless output exceeded the 8388608-byte capture limit", testjail.HangLimit,
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

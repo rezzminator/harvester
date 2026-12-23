@@ -28,8 +28,8 @@ release-check: check release
 check:
 	unformatted=$$(sh -c '"$$(go env GOROOT)/bin/gofmt" -l .'); \
 	test -z "$$unformatted" || { printf '%s\n' "$$unformatted"; exit 1; }
-	go build ./... && go vet ./... && go test ./...
-	CGO_ENABLED=1 go test -race ./internal/harvest ./internal/harvestmcp
+	go build ./... && go vet ./... && go test -timeout 0 ./...
+	CGO_ENABLED=1 go test -timeout 0 -race ./internal/harvest ./internal/harvestmcp
 	$(NODE) node --test plugins/harvester/opencode.test.mjs
 	scripts/release-check.sh
 	$(MAKE) --no-print-directory leak

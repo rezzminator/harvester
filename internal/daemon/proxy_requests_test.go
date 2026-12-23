@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/rezzminator/harvester/internal/clock"
+	"github.com/rezzminator/harvester/internal/testjail"
 )
 
 type proxyAdmissionClock struct {
@@ -58,7 +59,7 @@ func TestStdioProxyAdmitsUnrelatedRequestAfterAdmissionWindow(t *testing.T) {
 
 	select {
 	case <-testClock.timerCreated:
-	case <-time.After(time.Second):
+	case <-time.After(testjail.HangLimit):
 		t.Fatal("overlapping request did not create an admission timer")
 	}
 	fakeClock.Advance(proxyRequestAdmissionWindow)
@@ -151,7 +152,7 @@ func TestStdioProxyForwardsCancellationWhileCallRuns(t *testing.T) {
 	harness.write(t, `{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":2}}`)
 	select {
 	case <-cancelled:
-	case <-time.After(200 * time.Millisecond):
+	case <-time.After(testjail.HangLimit):
 		t.Fatal("cancellation notification waited behind its running call")
 	}
 	close(release)
@@ -162,7 +163,6 @@ func TestStdioProxyCancelsQueuedRequestBeforeDaemonSubmission(t *testing.T) {
 	t.Parallel()
 	started := make(chan struct{})
 	release := make(chan struct{})
-	daemonSawCancellation := make(chan struct{}, 1)
 	var queuedCalls atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		var frame proxyFrame
@@ -181,7 +181,6 @@ func TestStdioProxyCancelsQueuedRequestBeforeDaemonSubmission(t *testing.T) {
 			writer.Header().Set("Content-Type", "application/json")
 			_, _ = io.WriteString(writer, `{"jsonrpc":"2.0","id":3,"result":{}}`)
 		case frame.Method == "notifications/cancelled":
-			daemonSawCancellation <- struct{}{}
 			writer.WriteHeader(http.StatusAccepted)
 		default:
 			writer.WriteHeader(http.StatusAccepted)
@@ -199,9 +198,21 @@ func TestStdioProxyCancelsQueuedRequestBeforeDaemonSubmission(t *testing.T) {
 	harness.write(t, proxyTestToolCall(3, "new", `{"name":"must-not-run"}`))
 	<-testClock.timerCreated
 	harness.write(t, `{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":3}}`)
-	select {
-	case <-daemonSawCancellation:
-	case <-time.After(100 * time.Millisecond):
+	// The call ahead stays held until the proxy has taken the queued call's cancellation.
+	cancelled := time.After(testjail.HangLimit)
+	for {
+		proxy.requestMutex.Lock()
+		queued := proxy.requests["number:3"]
+		done := queued == nil || queued.cancelled
+		proxy.requestMutex.Unlock()
+		if done {
+			break
+		}
+		select {
+		case <-cancelled:
+			t.Fatal("queued request 3 was never marked cancelled")
+		case <-time.After(time.Millisecond):
+		}
 	}
 	close(release)
 
@@ -254,7 +265,7 @@ func TestStdioProxyDistinguishesStringAndNumericCancellationIDs(t *testing.T) {
 	harness.write(t, `{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":"3"}}`)
 	select {
 	case <-cancellationForwarded:
-	case <-time.After(200 * time.Millisecond):
+	case <-time.After(testjail.HangLimit):
 		t.Fatal("unknown string-ID cancellation was not forwarded")
 	}
 	close(release)
@@ -350,7 +361,7 @@ func TestStdioProxyLateCancellationPrecedesReusedRequestID(t *testing.T) {
 	if response := harness.read(t); response["result"] == nil {
 		t.Fatalf("first response = %+v, want success", response)
 	}
-	deadline := time.After(time.Second)
+	deadline := time.After(testjail.HangLimit)
 	for {
 		proxy.requestMutex.Lock()
 		active := proxy.requests["number:3"]
@@ -379,7 +390,7 @@ func TestStdioProxyLateCancellationPrecedesReusedRequestID(t *testing.T) {
 	released = true
 	select {
 	case <-reusedStarted:
-	case <-time.After(time.Second):
+	case <-time.After(testjail.HangLimit):
 		t.Fatal("reused request did not reach daemon after late cancellation forwarding completed")
 	}
 	if response := harness.read(t); response["result"] == nil {

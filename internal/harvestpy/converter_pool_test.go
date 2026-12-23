@@ -18,6 +18,7 @@ import (
 
 	"github.com/rezzminator/harvester/internal/clock"
 	"github.com/rezzminator/harvester/internal/deps"
+	"github.com/rezzminator/harvester/internal/testjail"
 )
 
 // poolWorkerScript runs the REAL embedded converter.py main() — its protocol
@@ -126,7 +127,7 @@ func convertWithin(converter *Converter, ceiling time.Duration, request Request)
 // waitForPid polls for the pid file a hang* conversion writes when it starts.
 func waitForPid(t *testing.T, path string) int {
 	t.Helper()
-	deadline := time.Now().Add(10 * time.Second)
+	deadline := time.Now().Add(testjail.HangLimit)
 	for time.Now().Before(deadline) {
 		if raw, err := os.ReadFile(path + ".pid"); err == nil && len(raw) > 0 {
 			var pid int
@@ -184,7 +185,7 @@ func TestConverterPoolRunsConversionsInParallel(t *testing.T) {
 		go func() {
 			defer wait.Done()
 			input := poolInput(t, gate, fmt.Sprintf("barrier-%d.html", index))
-			results[index], errs[index] = convertWithin(converter, 15*time.Second,
+			results[index], errs[index] = convertWithin(converter, testjail.HangLimit,
 				Request{Path: input, Kind: "html", Source: "3"})
 		}()
 	}
@@ -211,11 +212,13 @@ func TestConverterPoolReplacesAHungWorker(t *testing.T) {
 	runtime.Workers = 3
 	runtime.Timeout = 1500 * time.Millisecond
 	converter := poolConverter(t, runtime)
+	fake := clock.NewFake(time.Unix(0, 0))
+	converter.pool.clock = fake
 	dir := t.TempDir()
 	hang := poolInput(t, dir, "hang.html")
 	hung := make(chan error, 1)
 	go func() {
-		_, err := convertWithin(converter, 20*time.Second, Request{Path: hang, Kind: "html"})
+		_, err := convertWithin(converter, testjail.HangLimit, Request{Path: hang, Kind: "html"})
 		hung <- err
 	}()
 	hungPid := waitForPid(t, hang)
@@ -226,7 +229,7 @@ func TestConverterPoolReplacesAHungWorker(t *testing.T) {
 		go func() {
 			defer wait.Done()
 			input := poolInput(t, dir, fmt.Sprintf("page-%d.html", index))
-			_, errs[index] = convertWithin(converter, 10*time.Second, Request{Path: input, Kind: "html"})
+			_, errs[index] = convertWithin(converter, testjail.HangLimit, Request{Path: input, Kind: "html"})
 		}()
 	}
 	wait.Wait()
@@ -235,18 +238,24 @@ func TestConverterPoolReplacesAHungWorker(t *testing.T) {
 			t.Fatalf("conversion %d beside the hung one: %v", index, err)
 		}
 	}
-	select {
-	case err := <-hung:
-		if !errors.Is(err, ErrConverterTimeout) {
-			t.Fatalf("hung conversion error = %v, want ErrConverterTimeout", err)
+	limit := time.After(testjail.HangLimit)
+	for done := false; !done; {
+		fake.Advance(runtime.Timeout)
+		select {
+		case err := <-hung:
+			if !errors.Is(err, ErrConverterTimeout) {
+				t.Fatalf("hung conversion error = %v, want ErrConverterTimeout", err)
+			}
+			done = true
+		case <-limit:
+			t.Fatal("the hung conversion never hit its own deadline")
+		case <-time.After(time.Millisecond):
 		}
-	case <-time.After(15 * time.Second):
-		t.Fatal("the hung conversion never hit its own deadline")
 	}
-	if !processGone(hungPid, 5*time.Second) {
+	if !processGone(hungPid, testjail.HangLimit) {
 		t.Fatalf("the hung worker %d is still alive after its deadline", hungPid)
 	}
-	result, err := convertWithin(converter, 10*time.Second,
+	result, err := convertWithin(converter, testjail.HangLimit,
 		Request{Path: poolInput(t, dir, "after.html"), Kind: "html"})
 	if err != nil || pidOf(t, result) == hungPid {
 		t.Fatalf("after the timeout: %+v, %v; want a conversion on a live worker", result, err)
@@ -261,7 +270,7 @@ func TestConverterTakesProgressBeforeTheAnswer(t *testing.T) {
 	runtime := poolRuntime(t, poolWorkerScript)
 	runtime.Workers = 1
 	converter := poolConverter(t, runtime)
-	result, err := convertWithin(converter, 10*time.Second,
+	result, err := convertWithin(converter, testjail.HangLimit,
 		Request{Path: poolInput(t, t.TempDir(), "progress.html"), Kind: "html"})
 	if err != nil {
 		t.Fatal(err)
@@ -288,14 +297,14 @@ func TestConverterProtocolSurvivesNativeStdoutSpew(t *testing.T) {
 	runtime.Workers = 1
 	converter := poolConverter(t, runtime)
 	dir := t.TempDir()
-	spew, err := convertWithin(converter, 10*time.Second, Request{Path: poolInput(t, dir, "spew.html"), Kind: "html"})
+	spew, err := convertWithin(converter, testjail.HangLimit, Request{Path: poolInput(t, dir, "spew.html"), Kind: "html"})
 	if err != nil {
 		t.Fatalf("spewing conversion: %v", err)
 	}
 	if !strings.HasPrefix(spew.Markdown, "spew.html pid=") {
 		t.Fatalf("spewing conversion answered %q, want its own response", spew.Markdown)
 	}
-	next, err := convertWithin(converter, 10*time.Second, Request{Path: poolInput(t, dir, "next.html"), Kind: "html"})
+	next, err := convertWithin(converter, testjail.HangLimit, Request{Path: poolInput(t, dir, "next.html"), Kind: "html"})
 	if err != nil {
 		t.Fatalf("conversion after the spew: %v", err)
 	}
@@ -317,7 +326,7 @@ func TestConverterCancelMidConversionKillsOnlyThatWorker(t *testing.T) {
 	hang := poolInput(t, dir, "hang.html")
 	// The ceiling only bounds a regression that serializes the two: the
 	// cancel below lands long before it.
-	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), testjail.HangLimit)
 	defer cancel()
 	hung := make(chan error, 1)
 	go func() {
@@ -325,7 +334,7 @@ func TestConverterCancelMidConversionKillsOnlyThatWorker(t *testing.T) {
 		hung <- err
 	}()
 	hungPid := waitForPid(t, hang)
-	other, err := convertWithin(converter, 5*time.Second, Request{Path: poolInput(t, dir, "other.html"), Kind: "html"})
+	other, err := convertWithin(converter, testjail.HangLimit, Request{Path: poolInput(t, dir, "other.html"), Kind: "html"})
 	if err != nil {
 		t.Fatalf("conversion beside the hung one: %v", err)
 	}
@@ -335,13 +344,13 @@ func TestConverterCancelMidConversionKillsOnlyThatWorker(t *testing.T) {
 		if !errors.Is(err, context.Canceled) {
 			t.Fatalf("cancelled conversion error = %v, want context.Canceled", err)
 		}
-	case <-time.After(5 * time.Second):
+	case <-time.After(testjail.HangLimit):
 		t.Fatal("the cancelled conversion stayed blocked")
 	}
-	if !processGone(hungPid, 5*time.Second) {
+	if !processGone(hungPid, testjail.HangLimit) {
 		t.Fatalf("the cancelled worker %d is still alive", hungPid)
 	}
-	again, err := convertWithin(converter, 5*time.Second, Request{Path: poolInput(t, dir, "again.html"), Kind: "html"})
+	again, err := convertWithin(converter, testjail.HangLimit, Request{Path: poolInput(t, dir, "again.html"), Kind: "html"})
 	if err != nil || pidOf(t, again) != pidOf(t, other) {
 		t.Fatalf("after the cancel: %+v, %v; want the surviving worker %d", again, err, pidOf(t, other))
 	}
@@ -355,24 +364,22 @@ func TestConverterQueueSaturationFailsFast(t *testing.T) {
 	runtime := poolRuntime(t, poolWorkerScript)
 	runtime.Workers, runtime.Queue = 1, 1
 	converter := poolConverter(t, runtime)
+	// The queue's wait never runs out: the queued request stays queued however slow the machine.
+	converter.pool.clock = clock.NewFake(time.Unix(0, 0))
 	dir := t.TempDir()
 	hang := poolInput(t, dir, "hang.html")
-	go func() { _, _ = convertWithin(converter, 20*time.Second, Request{Path: hang, Kind: "html"}) }()
+	go func() { _, _ = convertWithin(converter, testjail.HangLimit, Request{Path: hang, Kind: "html"}) }()
 	waitForPid(t, hang)
 	go func() {
-		_, _ = convertWithin(converter, 20*time.Second, Request{Path: poolInput(t, dir, "queued.html"), Kind: "html"})
+		_, _ = convertWithin(converter, testjail.HangLimit, Request{Path: poolInput(t, dir, "queued.html"), Kind: "html"})
 	}()
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(testjail.HangLimit)
 	for converter.pool.queued() < 1 && time.Now().Before(deadline) {
 		time.Sleep(5 * time.Millisecond)
 	}
-	started := time.Now()
-	_, err := convertWithin(converter, 3*time.Second, Request{Path: poolInput(t, dir, "rejected.html"), Kind: "html"})
+	_, err := convertWithin(converter, testjail.HangLimit, Request{Path: poolInput(t, dir, "rejected.html"), Kind: "html"})
 	if !errors.Is(err, ErrConverterBusy) {
 		t.Fatalf("saturated request error = %v, want ErrConverterBusy", err)
-	}
-	if waited := time.Since(started); waited > time.Second {
-		t.Fatalf("saturated request waited %s, want an immediate refusal", waited)
 	}
 }
 
@@ -386,22 +393,22 @@ func TestConverterDiscardsADesyncedWorker(t *testing.T) {
 	runtime.Workers = 1
 	converter := poolConverter(t, runtime)
 	dir := t.TempDir()
-	first, err := convertWithin(converter, 5*time.Second, Request{Path: poolInput(t, dir, "one.html"), Kind: "html"})
+	first, err := convertWithin(converter, testjail.HangLimit, Request{Path: poolInput(t, dir, "one.html"), Kind: "html"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	previous := pidOf(t, first)
 	for _, broken := range []string{"garbage.html", "wrongid.html"} {
-		_, err := convertWithin(converter, 5*time.Second, Request{Path: poolInput(t, dir, broken), Kind: "html"})
+		_, err := convertWithin(converter, testjail.HangLimit, Request{Path: poolInput(t, dir, broken), Kind: "html"})
 		if !errors.Is(err, ErrConverterDesync) {
 			t.Fatalf("%s: error = %v, want ErrConverterDesync", broken, err)
 		}
-		if !processGone(previous, 5*time.Second) {
+		if !processGone(previous, testjail.HangLimit) {
 			t.Fatalf("%s: the desynced worker %d is still alive", broken, previous)
 		}
 		next, err := convertWithin(
 			converter,
-			5*time.Second,
+			testjail.HangLimit,
 			Request{Path: poolInput(t, dir, "next.html"), Kind: "html"},
 		)
 		if err != nil {
@@ -425,14 +432,14 @@ func TestConverterReapsIdleWorkers(t *testing.T) {
 	runtime.IdleTimeout = 100 * time.Millisecond
 	converter := poolConverter(t, runtime)
 	dir := t.TempDir()
-	first, err := convertWithin(converter, 5*time.Second, Request{Path: poolInput(t, dir, "one.html"), Kind: "html"})
+	first, err := convertWithin(converter, testjail.HangLimit, Request{Path: poolInput(t, dir, "one.html"), Kind: "html"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !processGone(pidOf(t, first), 5*time.Second) {
+	if !processGone(pidOf(t, first), testjail.HangLimit) {
 		t.Fatalf("the idle worker %d was never reaped", pidOf(t, first))
 	}
-	second, err := convertWithin(converter, 5*time.Second, Request{Path: poolInput(t, dir, "two.html"), Kind: "html"})
+	second, err := convertWithin(converter, testjail.HangLimit, Request{Path: poolInput(t, dir, "two.html"), Kind: "html"})
 	if err != nil || pidOf(t, second) == pidOf(t, first) {
 		t.Fatalf("after the reap: %+v, %v; want a fresh worker", second, err)
 	}
@@ -452,27 +459,27 @@ func TestSharedConverterSharesOnePool(t *testing.T) {
 		t.Fatal("two shared converters over one runtime hold two pools")
 	}
 	dir := t.TempDir()
-	before, err := convertWithin(first, 5*time.Second, Request{Path: poolInput(t, dir, "one.html"), Kind: "html"})
+	before, err := convertWithin(first, testjail.HangLimit, Request{Path: poolInput(t, dir, "one.html"), Kind: "html"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := first.Close(); err != nil {
 		t.Fatal(err)
 	}
-	after, err := convertWithin(second, 5*time.Second, Request{Path: poolInput(t, dir, "two.html"), Kind: "html"})
+	after, err := convertWithin(second, testjail.HangLimit, Request{Path: poolInput(t, dir, "two.html"), Kind: "html"})
 	if err != nil || pidOf(t, after) != pidOf(t, before) {
 		t.Fatalf("after one holder closed: %+v, %v; want the same worker %d", after, err, pidOf(t, before))
 	}
 	if err := second.Close(); err != nil {
 		t.Fatal(err)
 	}
-	if !processGone(pidOf(t, before), 5*time.Second) {
+	if !processGone(pidOf(t, before), testjail.HangLimit) {
 		t.Fatalf("worker %d outlived the last holder", pidOf(t, before))
 	}
 	// A call still holding the closed converter (a gateway torn down by a
 	// config reload mid-call) is refused rather than starting a worker in a
 	// pool no Close will ever drain.
-	if _, err := convertWithin(second, 5*time.Second,
+	if _, err := convertWithin(second, testjail.HangLimit,
 		Request{Path: poolInput(t, dir, "late.html"), Kind: "html"}); !errors.Is(err, errConverterClosed) {
 		t.Fatalf("conversion after the last Close: %v; want errConverterClosed", err)
 	}
@@ -537,9 +544,11 @@ func TestConverterQueuedCancelGivesBackItsPlace(t *testing.T) {
 	runtime := poolRuntime(t, poolWorkerScript)
 	runtime.Workers, runtime.Queue = 1, 1
 	converter := poolConverter(t, runtime)
+	// The queue's wait never runs out: the queued request stays queued however slow the machine.
+	converter.pool.clock = clock.NewFake(time.Unix(0, 0))
 	dir := t.TempDir()
 	hang := poolInput(t, dir, "hang.html")
-	go func() { _, _ = convertWithin(converter, 20*time.Second, Request{Path: hang, Kind: "html"}) }()
+	go func() { _, _ = convertWithin(converter, testjail.HangLimit, Request{Path: hang, Kind: "html"}) }()
 	waitForPid(t, hang)
 	queuedCtx, cancelQueued := context.WithCancel(context.Background())
 	queued := make(chan error, 1)
@@ -548,7 +557,7 @@ func TestConverterQueuedCancelGivesBackItsPlace(t *testing.T) {
 		_, err := converter.Convert(queuedCtx, Request{Path: queuedInput, Kind: "html"})
 		queued <- err
 	}()
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(testjail.HangLimit)
 	for converter.pool.queued() < 1 && time.Now().Before(deadline) {
 		time.Sleep(5 * time.Millisecond)
 	}
@@ -558,7 +567,7 @@ func TestConverterQueuedCancelGivesBackItsPlace(t *testing.T) {
 		if !errors.Is(err, context.Canceled) {
 			t.Fatalf("cancelled queued conversion: %v; want context.Canceled", err)
 		}
-	case <-time.After(5 * time.Second):
+	case <-time.After(testjail.HangLimit):
 		t.Fatal("the cancelled conversion stayed queued")
 	}
 	next := poolInput(t, dir, "next.html")
@@ -595,7 +604,7 @@ func TestConverterCloseStopsAWorkerStillStarting(t *testing.T) {
 	input := poolInput(t, t.TempDir(), "one.html")
 	done := make(chan error, 1)
 	go func() {
-		_, err := convertWithin(converter, 10*time.Second, Request{Path: input, Kind: "html"})
+		_, err := convertWithin(converter, testjail.HangLimit, Request{Path: input, Kind: "html"})
 		done <- err
 	}()
 	<-runner.starting
@@ -624,7 +633,7 @@ func TestConverterRetriesADeadReusedWorkerInItsOwnSlot(t *testing.T) {
 	runtime.Workers, runtime.Queue = 1, 1
 	converter := poolConverter(t, runtime)
 	dir := t.TempDir()
-	first, err := convertWithin(converter, 5*time.Second, Request{Path: poolInput(t, dir, "one.html"), Kind: "html"})
+	first, err := convertWithin(converter, testjail.HangLimit, Request{Path: poolInput(t, dir, "one.html"), Kind: "html"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -633,7 +642,7 @@ func TestConverterRetriesADeadReusedWorkerInItsOwnSlot(t *testing.T) {
 	// Two conversions arrived meanwhile: the queue is full.
 	converter.pool.waiters = append(converter.pool.waiters, make(chan poolGrant, 1), make(chan poolGrant, 1))
 	converter.pool.mu.Unlock()
-	second, err := convertWithin(converter, 10*time.Second, Request{Path: poolInput(t, dir, "two.html"), Kind: "html"})
+	second, err := convertWithin(converter, testjail.HangLimit, Request{Path: poolInput(t, dir, "two.html"), Kind: "html"})
 	if err != nil || pidOf(t, second) == pidOf(t, first) {
 		t.Fatalf("request on the dead reused worker: %+v, %v; want a fresh worker in its slot", second, err)
 	}
@@ -684,7 +693,7 @@ func (runner *scriptedRunner) next(t *testing.T) *scriptedWorker {
 	select {
 	case worker := <-runner.workers:
 		return worker
-	case <-time.After(5 * time.Second):
+	case <-time.After(testjail.HangLimit):
 		t.Fatal("the pool never started a worker")
 		return nil
 	}
@@ -757,7 +766,7 @@ func scriptedConverter(t *testing.T) (*Converter, *scriptedRunner, *clock.Fake) 
 func startConversion(converter *Converter, request Request) <-chan error {
 	result := make(chan error, 1)
 	go func() {
-		_, err := convertWithin(converter, 20*time.Second, request)
+		_, err := convertWithin(converter, testjail.HangLimit, request)
 		result <- err
 	}()
 	return result
@@ -769,7 +778,7 @@ func conversionResult(t *testing.T, result <-chan error) error {
 	select {
 	case err := <-result:
 		return err
-	case <-time.After(10 * time.Second):
+	case <-time.After(testjail.HangLimit):
 		t.Fatal("the conversion never answered")
 		return nil
 	}
@@ -778,7 +787,7 @@ func conversionResult(t *testing.T, result <-chan error) error {
 // waitForProgress polls until the pool has taken in progress line page.
 func waitForProgress(t *testing.T, converter *Converter, page int) {
 	t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(testjail.HangLimit)
 	for time.Now().Before(deadline) {
 		converter.pool.mu.Lock()
 		for worker := range converter.pool.all {

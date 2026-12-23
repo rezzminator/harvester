@@ -28,11 +28,19 @@ import (
 const serviceMarker = "harvester-daemon"
 const startupTimeout = 15 * time.Second
 const drainTimeout = 30 * time.Second
-const cleanupTimeout = 2 * time.Second
+
+var cleanupTimeout = 2 * time.Second
+
+// probeTimeout bounds one health probe of the daemon; a test on a loaded machine raises it.
+var probeTimeout = time.Second
 
 // handoffTimeout bounds the calls a replaced daemon finishes after its successor took over: longer
 // than any one call's own limits (an ask's 10 minutes after up to 15 minutes of document OCR).
 const handoffTimeout = 30 * time.Minute
+
+// handoffGrace is how long a replaced daemon still admits local calls already on their way to it; a
+// test on a loaded machine raises it.
+var handoffGrace = time.Second
 
 // A /stop in mode stopShutdown (harvester stop) drains the daemon in place; stopReplace hands it off
 // to a successor. Any other mode is an older proxy's handoff, asked on a digest its own build and
@@ -60,6 +68,9 @@ type StatusInfo struct {
 	// Stale is the daemon's own judgement that the configuration on disk, read in its environment,
 	// no longer yields ConfigDigest. Clients replace a daemon by it, never by a digest of their own.
 	Stale bool `json:"stale,omitempty"`
+	// ExecutableSHA256 is the hash of the bytes the daemon runs: two builds can carry one version.
+	// Empty from a daemon older than the field.
+	ExecutableSHA256 string `json:"executable_sha256,omitempty"`
 }
 
 func identity(runtime config.Runtime) (string, error) {
@@ -129,7 +140,7 @@ func Status(ctx context.Context, runtime config.Runtime) (StatusInfo, error) {
 		}
 		return StatusInfo{}, err
 	}
-	probeCtx, cancel := context.WithTimeout(ctx, time.Second)
+	probeCtx, cancel := context.WithTimeout(ctx, probeTimeout)
 	defer cancel()
 	client := unixClient(socket)
 	defer client.CloseIdleConnections()
@@ -250,7 +261,11 @@ func ensure(ctx context.Context, runtime config.Runtime, refresh bool) (StatusIn
 				return StatusInfo{}, err
 			}
 			if released {
-				if err := startDetached(bounded, runtime); err != nil {
+				binary, err := executable(runtime)
+				if err == nil {
+					err = startDetached(bounded, runtime, binary)
+				}
+				if err != nil {
 					return StatusInfo{}, fmt.Errorf("start harvester daemon; see %s: %w", paths.DaemonLog(runtime.Paths.Home), err)
 				}
 				started = true
@@ -309,11 +324,7 @@ func installedVersion(ctx context.Context, runtime config.Runtime) (string, erro
 	return fields[1], nil
 }
 
-func startDetached(ctx context.Context, runtime config.Runtime) (returnErr error) {
-	binary, err := executable(runtime)
-	if err != nil {
-		return err
-	}
+func startDetached(ctx context.Context, runtime config.Runtime, binary string) (returnErr error) {
 	logPath := paths.DaemonLog(runtime.Paths.Home)
 	if err := os.MkdirAll(filepath.Dir(logPath), 0o700); err != nil {
 		return err

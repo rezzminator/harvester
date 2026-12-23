@@ -74,7 +74,7 @@ func TestInflateXZAndArabicOCRAvailable(t *testing.T) {
 	if got.ArabicLimit != nil && *got.ArabicLimit != "" {
 		t.Errorf("Arabic OCR limit = %q; want none — python-bidi is pinned", *got.ArabicLimit)
 	}
-	if lock := string(LockMetadata()); !strings.Contains(lock, "name = \"python-bidi\"\nversion = \"0.6.11\"") {
-		t.Error("uv.lock does not pin python-bidi 0.6.11, the bake-off's measured version")
+	if lock := string(LockMetadata()); !strings.Contains(lock, "name = \"python-bidi\"\nversion = \"0.6.12\"") {
+		t.Error("uv.lock does not pin python-bidi 0.6.12, the bake-off's measured version")
 	}
 }

@@ -87,9 +87,9 @@ assert not bad, 'name, got, want: %r' % bad
 print('engine thread rows passed: %d onnxruntime sessions: %d' % (len(rows), len(built)))
 `
 	out := runConverterProbe(t, probe, "OMP_NUM_THREADS=16", "OPENBLAS_NUM_THREADS=", "VECLIB_MAXIMUM_THREADS=2")
-	// The layout model loads two sessions (its feature extractor and its
-	// classifier), RapidOCR's one more; each adds three rows.
-	if want := "engine thread rows passed: 19 onnxruntime sessions: 3\n"; !strings.HasSuffix(out, want) {
+	// The layout model loads three sessions, RapidOCR's one more; each adds
+	// three rows.
+	if want := "engine thread rows passed: 22 onnxruntime sessions: 4\n"; !strings.HasSuffix(out, want) {
 		t.Fatalf("probe output = %q, want it to end %q", out, want)
 	}
 }

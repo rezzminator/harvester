@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/rezzminator/harvester/internal/obs"
+	"github.com/rezzminator/harvester/internal/testjail"
 )
 
 type proxyTestHarness struct {
@@ -68,7 +69,7 @@ func startProxyTestHarness(t *testing.T, proxy *stdioProxy) *proxyTestHarness {
 		go func() { _, _ = io.Copy(io.Discard, output) }()
 		select {
 		case <-harness.stopped:
-		case <-time.After(2 * time.Second):
+		case <-time.After(testjail.HangLimit):
 			t.Error("stdio proxy did not stop after cancellation")
 		}
 		harness.cancel()
@@ -114,7 +115,7 @@ func (harness *proxyTestHarness) read(t *testing.T) map[string]any {
 		return frame
 	case err := <-errors:
 		t.Fatalf("read proxy response: %v; %s", err, harness.outcome())
-	case <-time.After(2 * time.Second):
+	case <-time.After(testjail.HangLimit):
 		t.Fatalf("timed out waiting for proxy response; %s", harness.outcome())
 	}
 	return nil
@@ -149,7 +150,7 @@ func TestProxyHarnessCleanupUnblocksPendingRead(t *testing.T) {
 		if err != io.EOF {
 			t.Fatalf("pending read returned %v, want EOF", err)
 		}
-	case <-time.After(2 * time.Second):
+	case <-time.After(testjail.HangLimit):
 		t.Fatal("pending read survived harness cleanup")
 	}
 }
@@ -168,7 +169,7 @@ func TestProxyHarnessClosesDaemonSessionBeforeCleanupReturns(t *testing.T) {
 	defer server.Close()
 
 	t.Run("proxy", func(t *testing.T) {
-		proxy := &stdioProxy{endpoint: server.URL, client: obs.WrapClient(&http.Client{}), sessionID: "session"}
+		proxy := &stdioProxy{endpoint: server.URL, client: obs.WrapClient(&http.Client{}), sessionID: "session", closeTimeout: testjail.HangLimit}
 		startProxyTestHarness(t, proxy)
 	})
 	select {

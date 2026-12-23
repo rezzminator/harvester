@@ -3324,8 +3324,6 @@ Although Bash is an implementation of the POSIX shell specification, there are a
 
 Starting Bash with the `--posix` command-line option or executing ‘`set -o posix`’ while Bash is running will cause Bash to conform more closely to the POSIX standard by changing the behavior to match that specified by POSIX in areas where the Bash default differs.
 
-When invoked as `sh`, Bash enters POSIX mode after reading the startup files.
-
 The following list is what’s changed when POSIX mode is in effect:
 
 1. Bash ensures that the `POSIXLY_CORRECT` variable is set.
@@ -3350,7 +3348,7 @@ The following list is what’s changed when POSIX mode is in effect:
 20. When a command in the hash table no longer exists, Bash will re-search `$PATH` to find the new location. This is also available with ‘`shopt -s checkhash`’.
 21. Bash will not insert a command without the execute bit set into the command hash table, even if it returns it as a (last-ditch) result from a `$PATH` search.
 22. The message printed by the job control code and builtins when a job exits with a non-zero status is ‘Done(status)’.
-23. The message printed by the job control code and builtins when a job is stopped is ‘Stopped(`signame`)’, where`signame`is, for example, `SIGTSTP`.
+23. The message printed by the job control code and builtins when a job is stopped is ‘Stopped(`signame`)’, where `signame` is, for example, `SIGTSTP`.
 24. If the shell is interactive, Bash does not perform job notifications between executing commands in lists separated by ‘`;`’ or newline. Non-interactive shells print status messages after a foreground job in a list completes.
 25. If the shell is interactive, Bash waits until the next prompt before printing the status of a background job that changes status or a foreground job that terminates due to a signal. Non-interactive shells print status messages after a foreground job completes.
 26. Bash permanently removes jobs from the jobs table after notifying the user of their termination via the `wait` or `jobs` builtins. It removes the job from the jobs list after notifying the user of its termination, but the status is still available via `wait`, as long as `wait` is supplied a PID argument.
@@ -3365,7 +3363,7 @@ The following list is what’s changed when POSIX mode is in effect:
 35. A non-interactive shell exits with an error status if a variable assignment error occurs when no command name follows the assignment statements. A variable assignment error occurs, for example, when trying to assign a value to a readonly variable.
 36. A non-interactive shell exits with an error status if a variable assignment error occurs in an assignment statement preceding a special builtin, but not with any other simple command. For any other simple command, the shell aborts execution of that command, and execution continues at the top level ("the shell shall not perform any further processing of the command in which the error occurred").
 37. A non-interactive shell exits with an error status if the iteration variable in a `for` statement or the selection variable in a `select` statement is a readonly variable or has an invalid name.
-38. Non-interactive shells exit if `filename`in `.``filename`is not found.
+38. Non-interactive shells exit if `filename` in `.` `filename` is not found.
 39. Non-interactive shells exit if there is a syntax error in a script read with the `.` or `source` builtins, or in a string processed by the `eval` builtin.
 40. Non-interactive shells exit if the `export`, `readonly` or `unset` builtin commands get an argument that is not a valid identifier, and they are not operating on shell functions. These errors force an exit because these are special builtins.
 41. Assignment statements preceding POSIX special builtins persist in the shell environment after the builtin completes.
@@ -3406,7 +3404,7 @@ The following list is what’s changed when POSIX mode is in effect:
 
 There is additional POSIX behavior that Bash does not implement by default even when in POSIX mode. Specifically:
 
-1. POSIX requires that word splitting be byte-oriented. That is, each *byte*in the value of `IFS` potentially splits a word, even if that byte is part of a multibyte character in `IFS` or part of multibyte character in the word. Bash allows multibyte characters in the value of `IFS`, treating a valid multibyte character as a single delimiter, and will not split a valid multibyte character even if one of the bytes composing that character appears in `IFS`. This is POSIX interpretation 1560, further modified by issue 1924.
+1. POSIX requires that word splitting be byte-oriented. That is, each *byte* in the value of `IFS` potentially splits a word, even if that byte is part of a multibyte character in `IFS` or part of multibyte character in the word. Bash allows multibyte characters in the value of `IFS`, treating a valid multibyte character as a single delimiter, and will not split a valid multibyte character even if one of the bytes composing that character appears in `IFS`. This is POSIX interpretation 1560, further modified by issue 1924.
 2. The `fc` builtin checks `$EDITOR` as a program to edit history entries if `FCEDIT` is unset, rather than defaulting directly to `ed`. `fc` uses `ed` if `EDITOR` is unset.
 3. As noted above, Bash requires the `xpg_echo` option to be enabled for the `echo` builtin to be fully conformant.
 
@@ -3432,10 +3430,10 @@ The following table describes the behavior changes controlled by each compatibil
 - - The ‘`<`’ and ‘`>`’ operators to the `[[` command do not consider the current locale when comparing strings; they use ASCII ordering. Bash versions prior to bash-4.1 use ASCII collation and strcmp(3); bash-4.1 and later use the current locale’s collation sequence and strcoll(3).
 - `compat41`
 - - In POSIX mode, `time` may be followed by options and still be recognized as a reserved word (this is POSIX interpretation 267).
-  - In POSIX mode, the parser requires that an even number of single quotes occur in the `word`portion of a double-quoted ${…} parameter expansion and treats them specially, so that characters within the single quotes are considered quoted (this is POSIX interpretation 221).
+  - In POSIX mode, the parser requires that an even number of single quotes occur in the `word` portion of a double-quoted ${…} parameter expansion and treats them specially, so that characters within the single quotes are considered quoted (this is POSIX interpretation 221).
 - `compat42`
 - - The replacement string in double-quoted pattern substitution does not undergo quote removal, as it does in versions after bash-4.2.
-  - In POSIX mode, single quotes are considered special when expanding the `word`portion of a double-quoted ${…} parameter expansion and can be used to quote a closing brace or other special character (this is part of POSIX interpretation 221); in later versions, single quotes are not special within double-quoted word expansions.
+  - In POSIX mode, single quotes are considered special when expanding the `word` portion of a double-quoted ${…} parameter expansion and can be used to quote a closing brace or other special character (this is part of POSIX interpretation 221); in later versions, single quotes are not special within double-quoted word expansions.
 - `compat43`
 - - Word expansion errors are considered non-fatal errors that cause the current command to fail, even in POSIX mode (the default behavior is to make them fatal errors that cause the shell to exit).
   - When executing a shell function, the loop state (while/until/etc.) is not reset, so `break` or `continue` in that function will break or continue loops in the calling context. Bash-4.4 and later reset the loop state to prevent this.
@@ -3453,8 +3451,8 @@ The following table describes the behavior changes controlled by each compatibil
   - The expressions in substring parameter brace expansion can be expanded more than once.
   - The expressions in the $(( … )) word expansion can be expanded more than once.
   - Arithmetic expressions used as indexed array subscripts can be expanded more than once.
-  - `test -v`, when given an argument of ‘`A[@]`’, where `A`is an existing associative array, will return true if the array has any set elements. Bash-5.2 will look for and report on a key named ‘`@`’.
-  - the ${`parameter`[:]=`value`} word expansion will return`value`, before any variable-specific transformations have been performed (e.g., converting to lowercase). Bash-5.2 will return the final value assigned to the variable.
+  - `test -v`, when given an argument of ‘`A[@]`’, where `A` is an existing associative array, will return true if the array has any set elements. Bash-5.2 will look for and report on a key named ‘`@`’.
+  - the ${`parameter`[:]=`value`} word expansion will return `value`, before any variable-specific transformations have been performed (e.g., converting to lowercase). Bash-5.2 will return the final value assigned to the variable.
   - Parsing command substitutions will behave as if extended globbing (see [The Shopt Builtin](#The-Shopt-Builtin)) is enabled, so that parsing a command substitution containing an extglob pattern (say, as part of a shell function) will not fail. This assumes the intent is to enable extglob before the command is executed and word expansions are performed. It will fail at word expansion time if extglob hasn’t been enabled by the time the command is executed.
 - `compat52 (set using BASH_COMPAT)`
 - - The `test` builtin uses its historical algorithm to parse parenthesized subexpressions when given five or more arguments.
@@ -3803,7 +3801,7 @@ There are only a few basic constructs allowed in the Readline init file. Blank l
   Once you know the name of the command, simply place on a line in the init file the name of the key you wish to bind the command to, a colon, and then the name of the command. There can be no space between the key name and the colon – that will be interpreted as part of the key name. The name of the key can be expressed in different ways, depending on what you find most comfortable.
   In addition to command names, Readline allows keys to be bound to a string that is inserted when the key is pressed (a *macro*). The difference between a macro and a command is that a macro is enclosed in single or double quotes.
   The `bind -p` command displays Readline function names and bindings in a format that can be put directly into an initialization file. See [Bash Builtin Commands](#Bash-Builtins).
-  - `keyname`:`function-name`or`macro`
+  - `keyname`: `function-name` or `macro`
   - *keyname* is the name of a key spelled out in English. For example:
     ```
     Control-u: universal-argument
@@ -3812,7 +3810,7 @@ There are only a few basic constructs allowed in the Readline init file. Blank l
     ```
     In the example above, `C-u` is bound to the function `universal-argument`, `M-DEL` is bound to the function `backward-kill-word`, and `C-o` is bound to run the macro expressed on the right hand side (that is, to insert the text ‘`> output`’ into the line).
     This key binding syntax recognizes a number of symbolic character names: *DEL*, *ESC*, *ESCAPE*, *LFD*, *NEWLINE*, *RET*, *RETURN*, *RUBOUT* (a destructive backspace), *SPACE*, *SPC*, and *TAB*.
-  - "`keyseq`":`function-name`or`macro`
+  - "`keyseq`": `function-name` or `macro`
   - *keyseq* differs from *keyname* above in that strings denoting an entire key sequence can be specified, by placing the key sequence in double quotes. Some GNU Emacs style key escapes can be used, as in the following example, but none of the special character names are recognized.
     ```
     "\C-u": universal-argument
@@ -4164,11 +4162,10 @@ In the following descriptions, *point* refers to the current cursor position, an
 - Perform completion on the word before point as described above and write the list of possible completions to Readline’s output stream using the following format, writing information on separate lines:
   - the number of matches `N`;
   - the word being completed;
-  - `S`:`E`, where`S`and`E`are the start and end offsets of the word in the Readline line buffer; then
+  - `S`:`E`, where `S` and `E` are the start and end offsets of the word in the Readline line buffer; then
   - each match, one per line
   If there are no matches, the first line will be “0”, and this command does not print any output after the *S*:*E*. If there is only a single match, this prints a single line containing it. If there is more than one match, this prints the common prefix of the matches, which may be empty, on the first line after the *S*:*E*, then the matches on subsequent lines. In this case, *N* will include the first line with the common prefix.
   The user or application should be able to accommodate the possibility of a blank line. The intent is that the user or application reads *N* lines after the line containing *S*:*E* to obtain the match list. This command is unbound by default.
-- the number of matches
 - `delete-char-or-list ()` [¶](#index-delete_002dchar_002dor_002dlist-_0028_0029)
 - Deletes the character under the cursor if not at the beginning or end of the line (like `delete-char`). At the end of the line, it behaves identically to `possible-completions`. This command is unbound by default.
 - `complete-filename (M-/)` [¶](#index-complete_002dfilename-_0028M_002d_002f_0029)
@@ -5158,660 +5155,654 @@ If your document contains nontrivial examples of program code, we recommend rele
 - [Function Index](#Function-Index)
 - [Concept Index](#Concept-Index)
 
-| Jump to: | :.[ABCDEFGHJKLMPRSTUW |
+| Jump to: | [**:**](#Builtin-Index_bt_symbol-1) [**.**](#Builtin-Index_bt_symbol-2) [**[**](#Builtin-Index_bt_symbol-3) [**A**](#Builtin-Index_bt_letter-A) [**B**](#Builtin-Index_bt_letter-B) [**C**](#Builtin-Index_bt_letter-C) [**D**](#Builtin-Index_bt_letter-D) [**E**](#Builtin-Index_bt_letter-E) [**F**](#Builtin-Index_bt_letter-F) [**G**](#Builtin-Index_bt_letter-G) [**H**](#Builtin-Index_bt_letter-H) [**J**](#Builtin-Index_bt_letter-J) [**K**](#Builtin-Index_bt_letter-K) [**L**](#Builtin-Index_bt_letter-L) [**M**](#Builtin-Index_bt_letter-M) [**P**](#Builtin-Index_bt_letter-P) [**R**](#Builtin-Index_bt_letter-R) [**S**](#Builtin-Index_bt_letter-S) [**T**](#Builtin-Index_bt_letter-T) [**U**](#Builtin-Index_bt_letter-U) [**W**](#Builtin-Index_bt_letter-W) |
 |---|---|
 
-| Index Entry | Section |
-|---|---|
-| : |  |
-| [`:`](#index-_003a) | [Bourne Shell Builtins](#Bourne-Shell-Builtins) |
-| . |  |
-| [`.`](#index-_002e) | [Bourne Shell Builtins](#Bourne-Shell-Builtins) |
-| [ |  |
-| [`[`](#index-_005b) | [Bourne Shell Builtins](#Bourne-Shell-Builtins) |
-| A |  |
-| [`alias`](#index-alias) | [Bash Builtins](#Bash-Builtins) |
-| B |  |
-| [`bg`](#index-bg) | [Job Control Builtins](#Job-Control-Builtins) |
-| [`bind`](#index-bind) | [Bash Builtins](#Bash-Builtins) |
-| [`break`](#index-break) | [Bourne Shell Builtins](#Bourne-Shell-Builtins) |
-| [`builtin`](#index-builtin) | [Bash Builtins](#Bash-Builtins) |
-| C |  |
-| [`caller`](#index-caller) | [Bash Builtins](#Bash-Builtins) |
-| [`cd`](#index-cd) | [Bourne Shell Builtins](#Bourne-Shell-Builtins) |
-| [`command`](#index-command) | [Bash Builtins](#Bash-Builtins) |
-| [`compgen`](#index-compgen) | [Programmable Completion Builtins](#Programmable-Completion-Builtins) |
-| [`complete`](#index-complete) | [Programmable Completion Builtins](#Programmable-Completion-Builtins) |
-| [`compopt`](#index-compopt) | [Programmable Completion Builtins](#Programmable-Completion-Builtins) |
-| [`continue`](#index-continue) | [Bourne Shell Builtins](#Bourne-Shell-Builtins) |
-| D |  |
-| [`declare`](#index-declare) | [Bash Builtins](#Bash-Builtins) |
-| [`dirs`](#index-dirs) | [Directory Stack Builtins](#Directory-Stack-Builtins) |
-| [`disown`](#index-disown) | [Job Control Builtins](#Job-Control-Builtins) |
-| E |  |
-| [`echo`](#index-echo) | [Bash Builtins](#Bash-Builtins) |
-| [`enable`](#index-enable) | [Bash Builtins](#Bash-Builtins) |
-| [`eval`](#index-eval) | [Bourne Shell Builtins](#Bourne-Shell-Builtins) |
-| [`exec`](#index-exec) | [Bourne Shell Builtins](#Bourne-Shell-Builtins) |
-| [`exit`](#index-exit) | [Bourne Shell Builtins](#Bourne-Shell-Builtins) |
-| [`export`](#index-export) | [Bourne Shell Builtins](#Bourne-Shell-Builtins) |
-| F |  |
-| [`false`](#index-false) | [Bourne Shell Builtins](#Bourne-Shell-Builtins) |
-| [`fc`](#index-fc) | [Bash History Builtins](#Bash-History-Builtins) |
-| [`fg`](#index-fg) | [Job Control Builtins](#Job-Control-Builtins) |
-| G |  |
-| [`getopts`](#index-getopts) | [Bourne Shell Builtins](#Bourne-Shell-Builtins) |
-| H |  |
-| [`hash`](#index-hash) | [Bourne Shell Builtins](#Bourne-Shell-Builtins) |
-| [`help`](#index-help) | [Bash Builtins](#Bash-Builtins) |
-| [`history`](#index-history) | [Bash History Builtins](#Bash-History-Builtins) |
-| J |  |
-| [`jobs`](#index-jobs) | [Job Control Builtins](#Job-Control-Builtins) |
-| K |  |
-| [`kill`](#index-kill) | [Job Control Builtins](#Job-Control-Builtins) |
-| L |  |
-| [`let`](#index-let) | [Bash Builtins](#Bash-Builtins) |
-| [`local`](#index-local) | [Bash Builtins](#Bash-Builtins) |
-| [`logout`](#index-logout) | [Bash Builtins](#Bash-Builtins) |
-| M |  |
-| [`mapfile`](#index-mapfile) | [Bash Builtins](#Bash-Builtins) |
-| P |  |
-| [`popd`](#index-popd) | [Directory Stack Builtins](#Directory-Stack-Builtins) |
-| [`printf`](#index-printf) | [Bash Builtins](#Bash-Builtins) |
-| [`pushd`](#index-pushd) | [Directory Stack Builtins](#Directory-Stack-Builtins) |
-| [`pwd`](#index-pwd) | [Bourne Shell Builtins](#Bourne-Shell-Builtins) |
-| R |  |
-| [`read`](#index-read) | [Bash Builtins](#Bash-Builtins) |
-| [`readarray`](#index-readarray) | [Bash Builtins](#Bash-Builtins) |
-| [`readonly`](#index-readonly) | [Bourne Shell Builtins](#Bourne-Shell-Builtins) |
-| [`return`](#index-return) | [Bourne Shell Builtins](#Bourne-Shell-Builtins) |
-| S |  |
-| [`set`](#index-set) | [The Set Builtin](#The-Set-Builtin) |
-| [`shift`](#index-shift) | [Bourne Shell Builtins](#Bourne-Shell-Builtins) |
-| [`shopt`](#index-shopt) | [The Shopt Builtin](#The-Shopt-Builtin) |
-| [`source`](#index-source) | [Bash Builtins](#Bash-Builtins) |
-| [`suspend`](#index-suspend) | [Job Control Builtins](#Job-Control-Builtins) |
-| T |  |
-| [`test`](#index-test) | [Bourne Shell Builtins](#Bourne-Shell-Builtins) |
-| [`times`](#index-times) | [Bourne Shell Builtins](#Bourne-Shell-Builtins) |
-| [`trap`](#index-trap) | [Bourne Shell Builtins](#Bourne-Shell-Builtins) |
-| [`true`](#index-true) | [Bourne Shell Builtins](#Bourne-Shell-Builtins) |
-| [`type`](#index-type) | [Bash Builtins](#Bash-Builtins) |
-| [`typeset`](#index-typeset) | [Bash Builtins](#Bash-Builtins) |
-| U |  |
-| [`ulimit`](#index-ulimit) | [Bash Builtins](#Bash-Builtins) |
-| [`umask`](#index-umask) | [Bourne Shell Builtins](#Bourne-Shell-Builtins) |
-| [`unalias`](#index-unalias) | [Bash Builtins](#Bash-Builtins) |
-| [`unset`](#index-unset) | [Bourne Shell Builtins](#Bourne-Shell-Builtins) |
-| W |  |
-| [`wait`](#index-wait) | [Job Control Builtins](#Job-Control-Builtins) |
+|  | Index Entry | Section |
+|---|---|---|
+| : |  |  |
+|  | [`:`](#index-_003a) | [Bourne Shell Builtins](#Bourne-Shell-Builtins) |
+| . |  |  |
+|  | [`.`](#index-_002e) | [Bourne Shell Builtins](#Bourne-Shell-Builtins) |
+| [ |  |  |
+|  | [`[`](#index-_005b) | [Bourne Shell Builtins](#Bourne-Shell-Builtins) |
+| A |  |  |
+|  | [`alias`](#index-alias) | [Bash Builtins](#Bash-Builtins) |
+| B |  |  |
+|  | [`bg`](#index-bg) | [Job Control Builtins](#Job-Control-Builtins) |
+|  | [`bind`](#index-bind) | [Bash Builtins](#Bash-Builtins) |
+|  | [`break`](#index-break) | [Bourne Shell Builtins](#Bourne-Shell-Builtins) |
+|  | [`builtin`](#index-builtin) | [Bash Builtins](#Bash-Builtins) |
+| C |  |  |
+|  | [`caller`](#index-caller) | [Bash Builtins](#Bash-Builtins) |
+|  | [`cd`](#index-cd) | [Bourne Shell Builtins](#Bourne-Shell-Builtins) |
+|  | [`command`](#index-command) | [Bash Builtins](#Bash-Builtins) |
+|  | [`compgen`](#index-compgen) | [Programmable Completion Builtins](#Programmable-Completion-Builtins) |
+|  | [`complete`](#index-complete) | [Programmable Completion Builtins](#Programmable-Completion-Builtins) |
+|  | [`compopt`](#index-compopt) | [Programmable Completion Builtins](#Programmable-Completion-Builtins) |
+|  | [`continue`](#index-continue) | [Bourne Shell Builtins](#Bourne-Shell-Builtins) |
+| D |  |  |
+|  | [`declare`](#index-declare) | [Bash Builtins](#Bash-Builtins) |
+|  | [`dirs`](#index-dirs) | [Directory Stack Builtins](#Directory-Stack-Builtins) |
+|  | [`disown`](#index-disown) | [Job Control Builtins](#Job-Control-Builtins) |
+| E |  |  |
+|  | [`echo`](#index-echo) | [Bash Builtins](#Bash-Builtins) |
+|  | [`enable`](#index-enable) | [Bash Builtins](#Bash-Builtins) |
+|  | [`eval`](#index-eval) | [Bourne Shell Builtins](#Bourne-Shell-Builtins) |
+|  | [`exec`](#index-exec) | [Bourne Shell Builtins](#Bourne-Shell-Builtins) |
+|  | [`exit`](#index-exit) | [Bourne Shell Builtins](#Bourne-Shell-Builtins) |
+|  | [`export`](#index-export) | [Bourne Shell Builtins](#Bourne-Shell-Builtins) |
+| F |  |  |
+|  | [`false`](#index-false) | [Bourne Shell Builtins](#Bourne-Shell-Builtins) |
+|  | [`fc`](#index-fc) | [Bash History Builtins](#Bash-History-Builtins) |
+|  | [`fg`](#index-fg) | [Job Control Builtins](#Job-Control-Builtins) |
+| G |  |  |
+|  | [`getopts`](#index-getopts) | [Bourne Shell Builtins](#Bourne-Shell-Builtins) |
+| H |  |  |
+|  | [`hash`](#index-hash) | [Bourne Shell Builtins](#Bourne-Shell-Builtins) |
+|  | [`help`](#index-help) | [Bash Builtins](#Bash-Builtins) |
+|  | [`history`](#index-history) | [Bash History Builtins](#Bash-History-Builtins) |
+| J |  |  |
+|  | [`jobs`](#index-jobs) | [Job Control Builtins](#Job-Control-Builtins) |
+| K |  |  |
+|  | [`kill`](#index-kill) | [Job Control Builtins](#Job-Control-Builtins) |
+| L |  |  |
+|  | [`let`](#index-let) | [Bash Builtins](#Bash-Builtins) |
+|  | [`local`](#index-local) | [Bash Builtins](#Bash-Builtins) |
+|  | [`logout`](#index-logout) | [Bash Builtins](#Bash-Builtins) |
+| M |  |  |
+|  | [`mapfile`](#index-mapfile) | [Bash Builtins](#Bash-Builtins) |
+| P |  |  |
+|  | [`popd`](#index-popd) | [Directory Stack Builtins](#Directory-Stack-Builtins) |
+|  | [`printf`](#index-printf) | [Bash Builtins](#Bash-Builtins) |
+|  | [`pushd`](#index-pushd) | [Directory Stack Builtins](#Directory-Stack-Builtins) |
+|  | [`pwd`](#index-pwd) | [Bourne Shell Builtins](#Bourne-Shell-Builtins) |
+| R |  |  |
+|  | [`read`](#index-read) | [Bash Builtins](#Bash-Builtins) |
+|  | [`readarray`](#index-readarray) | [Bash Builtins](#Bash-Builtins) |
+|  | [`readonly`](#index-readonly) | [Bourne Shell Builtins](#Bourne-Shell-Builtins) |
+|  | [`return`](#index-return) | [Bourne Shell Builtins](#Bourne-Shell-Builtins) |
+| S |  |  |
+|  | [`set`](#index-set) | [The Set Builtin](#The-Set-Builtin) |
+|  | [`shift`](#index-shift) | [Bourne Shell Builtins](#Bourne-Shell-Builtins) |
+|  | [`shopt`](#index-shopt) | [The Shopt Builtin](#The-Shopt-Builtin) |
+|  | [`source`](#index-source) | [Bash Builtins](#Bash-Builtins) |
+|  | [`suspend`](#index-suspend) | [Job Control Builtins](#Job-Control-Builtins) |
+| T |  |  |
+|  | [`test`](#index-test) | [Bourne Shell Builtins](#Bourne-Shell-Builtins) |
+|  | [`times`](#index-times) | [Bourne Shell Builtins](#Bourne-Shell-Builtins) |
+|  | [`trap`](#index-trap) | [Bourne Shell Builtins](#Bourne-Shell-Builtins) |
+|  | [`true`](#index-true) | [Bourne Shell Builtins](#Bourne-Shell-Builtins) |
+|  | [`type`](#index-type) | [Bash Builtins](#Bash-Builtins) |
+|  | [`typeset`](#index-typeset) | [Bash Builtins](#Bash-Builtins) |
+| U |  |  |
+|  | [`ulimit`](#index-ulimit) | [Bash Builtins](#Bash-Builtins) |
+|  | [`umask`](#index-umask) | [Bourne Shell Builtins](#Bourne-Shell-Builtins) |
+|  | [`unalias`](#index-unalias) | [Bash Builtins](#Bash-Builtins) |
+|  | [`unset`](#index-unset) | [Bourne Shell Builtins](#Bourne-Shell-Builtins) |
+| W |  |  |
+|  | [`wait`](#index-wait) | [Job Control Builtins](#Job-Control-Builtins) |
 
-| Jump to: | :.[ABCDEFGHJKLMPRSTUW |
-|---|---|
-
-| Jump to: | ![]{}CDEFISTUW |
+| Jump to: | [**:**](#Builtin-Index_bt_symbol-1) [**.**](#Builtin-Index_bt_symbol-2) [**[**](#Builtin-Index_bt_symbol-3) [**A**](#Builtin-Index_bt_letter-A) [**B**](#Builtin-Index_bt_letter-B) [**C**](#Builtin-Index_bt_letter-C) [**D**](#Builtin-Index_bt_letter-D) [**E**](#Builtin-Index_bt_letter-E) [**F**](#Builtin-Index_bt_letter-F) [**G**](#Builtin-Index_bt_letter-G) [**H**](#Builtin-Index_bt_letter-H) [**J**](#Builtin-Index_bt_letter-J) [**K**](#Builtin-Index_bt_letter-K) [**L**](#Builtin-Index_bt_letter-L) [**M**](#Builtin-Index_bt_letter-M) [**P**](#Builtin-Index_bt_letter-P) [**R**](#Builtin-Index_bt_letter-R) [**S**](#Builtin-Index_bt_letter-S) [**T**](#Builtin-Index_bt_letter-T) [**U**](#Builtin-Index_bt_letter-U) [**W**](#Builtin-Index_bt_letter-W) |
 |---|---|
 
-| Index Entry | Section |
-|---|---|
-| ! |  |
-| [`!`](#index-_0021) | [Pipelines](#Pipelines) |
-| [ |  |
-| [`[[`](#index-_005b_005b) | [Conditional Constructs](#Conditional-Constructs) |
-| ] |  |
-| [`]]`](#index-_005d_005d) | [Conditional Constructs](#Conditional-Constructs) |
-| { |  |
-| [`{`](#index-_007b) | [Command Grouping](#Command-Grouping) |
-| } |  |
-| [`}`](#index-_007d) | [Command Grouping](#Command-Grouping) |
-| C |  |
-| [`case`](#index-case) | [Conditional Constructs](#Conditional-Constructs) |
-| D |  |
-| [`do`](#index-do) | [Looping Constructs](#Looping-Constructs) |
-| [`done`](#index-done) | [Looping Constructs](#Looping-Constructs) |
-| E |  |
-| [`elif`](#index-elif) | [Conditional Constructs](#Conditional-Constructs) |
-| [`else`](#index-else) | [Conditional Constructs](#Conditional-Constructs) |
-| [`esac`](#index-esac) | [Conditional Constructs](#Conditional-Constructs) |
-| F |  |
-| [`fi`](#index-fi) | [Conditional Constructs](#Conditional-Constructs) |
-| [`for`](#index-for) | [Looping Constructs](#Looping-Constructs) |
-| [`function`](#index-function) | [Shell Functions](#Shell-Functions) |
-| I |  |
-| [`if`](#index-if) | [Conditional Constructs](#Conditional-Constructs) |
-| [`in`](#index-in) | [Conditional Constructs](#Conditional-Constructs) |
-| S |  |
-| [`select`](#index-select) | [Conditional Constructs](#Conditional-Constructs) |
-| T |  |
-| [`then`](#index-then) | [Conditional Constructs](#Conditional-Constructs) |
-| [`time`](#index-time) | [Pipelines](#Pipelines) |
-| U |  |
-| [`until`](#index-until) | [Looping Constructs](#Looping-Constructs) |
-| W |  |
-| [`while`](#index-while) | [Looping Constructs](#Looping-Constructs) |
-
-| Jump to: | ![]{}CDEFISTUW |
+| Jump to: | [**!**](#Reserved-Word-Index_rw_symbol-1) [**[**](#Reserved-Word-Index_rw_symbol-2) [**]**](#Reserved-Word-Index_rw_symbol-3) [**{**](#Reserved-Word-Index_rw_symbol-4) [**}**](#Reserved-Word-Index_rw_symbol-5) [**C**](#Reserved-Word-Index_rw_letter-C) [**D**](#Reserved-Word-Index_rw_letter-D) [**E**](#Reserved-Word-Index_rw_letter-E) [**F**](#Reserved-Word-Index_rw_letter-F) [**I**](#Reserved-Word-Index_rw_letter-I) [**S**](#Reserved-Word-Index_rw_letter-S) [**T**](#Reserved-Word-Index_rw_letter-T) [**U**](#Reserved-Word-Index_rw_letter-U) [**W**](#Reserved-Word-Index_rw_letter-W) |
 |---|---|
 
-| Jump to: | _-!?@*#$0ABCDEFGHIKLMOPRSTUV |
+|  | Index Entry | Section |
+|---|---|---|
+| ! |  |  |
+|  | [`!`](#index-_0021) | [Pipelines](#Pipelines) |
+| [ |  |  |
+|  | [`[[`](#index-_005b_005b) | [Conditional Constructs](#Conditional-Constructs) |
+| ] |  |  |
+|  | [`]]`](#index-_005d_005d) | [Conditional Constructs](#Conditional-Constructs) |
+| { |  |  |
+|  | [`{`](#index-_007b) | [Command Grouping](#Command-Grouping) |
+| } |  |  |
+|  | [`}`](#index-_007d) | [Command Grouping](#Command-Grouping) |
+| C |  |  |
+|  | [`case`](#index-case) | [Conditional Constructs](#Conditional-Constructs) |
+| D |  |  |
+|  | [`do`](#index-do) | [Looping Constructs](#Looping-Constructs) |
+|  | [`done`](#index-done) | [Looping Constructs](#Looping-Constructs) |
+| E |  |  |
+|  | [`elif`](#index-elif) | [Conditional Constructs](#Conditional-Constructs) |
+|  | [`else`](#index-else) | [Conditional Constructs](#Conditional-Constructs) |
+|  | [`esac`](#index-esac) | [Conditional Constructs](#Conditional-Constructs) |
+| F |  |  |
+|  | [`fi`](#index-fi) | [Conditional Constructs](#Conditional-Constructs) |
+|  | [`for`](#index-for) | [Looping Constructs](#Looping-Constructs) |
+|  | [`function`](#index-function) | [Shell Functions](#Shell-Functions) |
+| I |  |  |
+|  | [`if`](#index-if) | [Conditional Constructs](#Conditional-Constructs) |
+|  | [`in`](#index-in) | [Conditional Constructs](#Conditional-Constructs) |
+| S |  |  |
+|  | [`select`](#index-select) | [Conditional Constructs](#Conditional-Constructs) |
+| T |  |  |
+|  | [`then`](#index-then) | [Conditional Constructs](#Conditional-Constructs) |
+|  | [`time`](#index-time) | [Pipelines](#Pipelines) |
+| U |  |  |
+|  | [`until`](#index-until) | [Looping Constructs](#Looping-Constructs) |
+| W |  |  |
+|  | [`while`](#index-while) | [Looping Constructs](#Looping-Constructs) |
+
+| Jump to: | [**!**](#Reserved-Word-Index_rw_symbol-1) [**[**](#Reserved-Word-Index_rw_symbol-2) [**]**](#Reserved-Word-Index_rw_symbol-3) [**{**](#Reserved-Word-Index_rw_symbol-4) [**}**](#Reserved-Word-Index_rw_symbol-5) [**C**](#Reserved-Word-Index_rw_letter-C) [**D**](#Reserved-Word-Index_rw_letter-D) [**E**](#Reserved-Word-Index_rw_letter-E) [**F**](#Reserved-Word-Index_rw_letter-F) [**I**](#Reserved-Word-Index_rw_letter-I) [**S**](#Reserved-Word-Index_rw_letter-S) [**T**](#Reserved-Word-Index_rw_letter-T) [**U**](#Reserved-Word-Index_rw_letter-U) [**W**](#Reserved-Word-Index_rw_letter-W) |
 |---|---|
 
-| Index Entry | Section |
-|---|---|
-| _ |  |
-| [`_`](#index-_005f) | [Bash Variables](#Bash-Variables) |
-| - |  |
-| [`-`](#index-_002d) | [Special Parameters](#Special-Parameters) |
-| ! |  |
-| [`!`](#index-_0021-1) | [Special Parameters](#Special-Parameters) |
-| ? |  |
-| [`?`](#index-_003f) | [Special Parameters](#Special-Parameters) |
-| @ |  |
-| [`@`](#index-_0040) | [Special Parameters](#Special-Parameters) |
-| * |  |
-| [`*`](#index-_002a) | [Special Parameters](#Special-Parameters) |
-| # |  |
-| [`#`](#index-_0023) | [Special Parameters](#Special-Parameters) |
-| $ |  |
-| [`$`](#index-_0024) | [Special Parameters](#Special-Parameters) |
-| [`$_`](#index-_0024_005f) | [Bash Variables](#Bash-Variables) |
-| [`$-`](#index-_0024_002d) | [Special Parameters](#Special-Parameters) |
-| [`$!`](#index-_0024_0021) | [Special Parameters](#Special-Parameters) |
-| [`$?`](#index-_0024_003f) | [Special Parameters](#Special-Parameters) |
-| [`$@`](#index-_0024_0040) | [Special Parameters](#Special-Parameters) |
-| [`$*`](#index-_0024_002a) | [Special Parameters](#Special-Parameters) |
-| [`$#`](#index-_0024_0023) | [Special Parameters](#Special-Parameters) |
-| [`$$`](#index-_0024_0024) | [Special Parameters](#Special-Parameters) |
-| [`$0`](#index-_00240) | [Special Parameters](#Special-Parameters) |
-| 0 |  |
-| [`0`](#index-0) | [Special Parameters](#Special-Parameters) |
-| A |  |
-| [`active-region-end-color`](#index-active_002dregion_002dend_002dcolor) | [Readline Init File Syntax](#Readline-Init-File-Syntax) |
-| [`active-region-start-color`](#index-active_002dregion_002dstart_002dcolor) | [Readline Init File Syntax](#Readline-Init-File-Syntax) |
-| [`auto_resume`](#index-auto_005fresume) | [Job Control Variables](#Job-Control-Variables) |
-| B |  |
-| [`BASH`](#index-BASH) | [Bash Variables](#Bash-Variables) |
-| [`BASH_ALIASES`](#index-BASH_005fALIASES) | [Bash Variables](#Bash-Variables) |
-| [`BASH_ARGC`](#index-BASH_005fARGC) | [Bash Variables](#Bash-Variables) |
-| [`BASH_ARGV`](#index-BASH_005fARGV) | [Bash Variables](#Bash-Variables) |
-| [`BASH_ARGV0`](#index-BASH_005fARGV0) | [Bash Variables](#Bash-Variables) |
-| [`BASH_CMDS`](#index-BASH_005fCMDS) | [Bash Variables](#Bash-Variables) |
-| [`BASH_COMMAND`](#index-BASH_005fCOMMAND) | [Bash Variables](#Bash-Variables) |
-| [`BASH_COMPAT`](#index-BASH_005fCOMPAT) | [Bash Variables](#Bash-Variables) |
-| [`BASH_ENV`](#index-BASH_005fENV) | [Bash Variables](#Bash-Variables) |
-| [`BASH_EXECUTION_STRING`](#index-BASH_005fEXECUTION_005fSTRING) | [Bash Variables](#Bash-Variables) |
-| [`BASH_LINENO`](#index-BASH_005fLINENO) | [Bash Variables](#Bash-Variables) |
-| [`BASH_LOADABLES_PATH`](#index-BASH_005fLOADABLES_005fPATH) | [Bash Variables](#Bash-Variables) |
-| [`BASH_MONOSECONDS`](#index-BASH_005fMONOSECONDS) | [Bash Variables](#Bash-Variables) |
-| [`BASH_REMATCH`](#index-BASH_005fREMATCH) | [Bash Variables](#Bash-Variables) |
-| [`BASH_SOURCE`](#index-BASH_005fSOURCE) | [Bash Variables](#Bash-Variables) |
-| [`BASH_SUBSHELL`](#index-BASH_005fSUBSHELL) | [Bash Variables](#Bash-Variables) |
-| [`BASH_TRAPSIG`](#index-BASH_005fTRAPSIG) | [Bash Variables](#Bash-Variables) |
-| [`BASH_VERSINFO`](#index-BASH_005fVERSINFO) | [Bash Variables](#Bash-Variables) |
-| [`BASH_VERSION`](#index-BASH_005fVERSION) | [Bash Variables](#Bash-Variables) |
-| [`BASH_XTRACEFD`](#index-BASH_005fXTRACEFD) | [Bash Variables](#Bash-Variables) |
-| [`BASHOPTS`](#index-BASHOPTS) | [Bash Variables](#Bash-Variables) |
-| [`BASHPID`](#index-BASHPID) | [Bash Variables](#Bash-Variables) |
-| [`bell-style`](#index-bell_002dstyle) | [Readline Init File Syntax](#Readline-Init-File-Syntax) |
-| [`bind-tty-special-chars`](#index-bind_002dtty_002dspecial_002dchars) | [Readline Init File Syntax](#Readline-Init-File-Syntax) |
-| [`blink-matching-paren`](#index-blink_002dmatching_002dparen) | [Readline Init File Syntax](#Readline-Init-File-Syntax) |
-| C |  |
-| [`CDPATH`](#index-CDPATH) | [Bourne Shell Variables](#Bourne-Shell-Variables) |
-| [`CHILD_MAX`](#index-CHILD_005fMAX) | [Bash Variables](#Bash-Variables) |
-| [`colored-completion-prefix`](#index-colored_002dcompletion_002dprefix) | [Readline Init File Syntax](#Readline-Init-File-Syntax) |
-| [`colored-stats`](#index-colored_002dstats) | [Readline Init File Syntax](#Readline-Init-File-Syntax) |
-| [`COLUMNS`](#index-COLUMNS) | [Bash Variables](#Bash-Variables) |
-| [`comment-begin`](#index-comment_002dbegin) | [Readline Init File Syntax](#Readline-Init-File-Syntax) |
-| [`COMP_CWORD`](#index-COMP_005fCWORD) | [Bash Variables](#Bash-Variables) |
-| [`COMP_KEY`](#index-COMP_005fKEY) | [Bash Variables](#Bash-Variables) |
-| [`COMP_LINE`](#index-COMP_005fLINE) | [Bash Variables](#Bash-Variables) |
-| [`COMP_POINT`](#index-COMP_005fPOINT) | [Bash Variables](#Bash-Variables) |
-| [`COMP_TYPE`](#index-COMP_005fTYPE) | [Bash Variables](#Bash-Variables) |
-| [`COMP_WORDBREAKS`](#index-COMP_005fWORDBREAKS) | [Bash Variables](#Bash-Variables) |
-| [`COMP_WORDS`](#index-COMP_005fWORDS) | [Bash Variables](#Bash-Variables) |
-| [`completion-display-width`](#index-completion_002ddisplay_002dwidth) | [Readline Init File Syntax](#Readline-Init-File-Syntax) |
-| [`completion-ignore-case`](#index-completion_002dignore_002dcase) | [Readline Init File Syntax](#Readline-Init-File-Syntax) |
-| [`completion-map-case`](#index-completion_002dmap_002dcase) | [Readline Init File Syntax](#Readline-Init-File-Syntax) |
-| [`completion-prefix-display-length`](#index-completion_002dprefix_002ddisplay_002dlength) | [Readline Init File Syntax](#Readline-Init-File-Syntax) |
-| [`completion-query-items`](#index-completion_002dquery_002ditems) | [Readline Init File Syntax](#Readline-Init-File-Syntax) |
-| [`COMPREPLY`](#index-COMPREPLY) | [Bash Variables](#Bash-Variables) |
-| [`convert-meta`](#index-convert_002dmeta) | [Readline Init File Syntax](#Readline-Init-File-Syntax) |
-| [`COPROC`](#index-COPROC) | [Bash Variables](#Bash-Variables) |
-| D |  |
-| [`DIRSTACK`](#index-DIRSTACK) | [Bash Variables](#Bash-Variables) |
-| [`disable-completion`](#index-disable_002dcompletion) | [Readline Init File Syntax](#Readline-Init-File-Syntax) |
-| E |  |
-| [`echo-control-characters`](#index-echo_002dcontrol_002dcharacters) | [Readline Init File Syntax](#Readline-Init-File-Syntax) |
-| [`editing-mode`](#index-editing_002dmode) | [Readline Init File Syntax](#Readline-Init-File-Syntax) |
-| [`EMACS`](#index-EMACS) | [Bash Variables](#Bash-Variables) |
-| [`emacs-mode-string`](#index-emacs_002dmode_002dstring) | [Readline Init File Syntax](#Readline-Init-File-Syntax) |
-| [`enable-active-region The`](#index-enable_002dactive_002dregion-The) | [Readline Init File Syntax](#Readline-Init-File-Syntax) |
-| [`enable-bracketed-paste`](#index-enable_002dbracketed_002dpaste) | [Readline Init File Syntax](#Readline-Init-File-Syntax) |
-| [`enable-keypad`](#index-enable_002dkeypad) | [Readline Init File Syntax](#Readline-Init-File-Syntax) |
-| [`enable-meta-key`](#index-enable_002dmeta_002dkey) | [Readline Init File Syntax](#Readline-Init-File-Syntax) |
-| [`ENV`](#index-ENV) | [Bash Variables](#Bash-Variables) |
-| [`EPOCHREALTIME`](#index-EPOCHREALTIME) | [Bash Variables](#Bash-Variables) |
-| [`EPOCHSECONDS`](#index-EPOCHSECONDS) | [Bash Variables](#Bash-Variables) |
-| [`EUID`](#index-EUID) | [Bash Variables](#Bash-Variables) |
-| [`EXECIGNORE`](#index-EXECIGNORE) | [Bash Variables](#Bash-Variables) |
-| [`expand-tilde`](#index-expand_002dtilde) | [Readline Init File Syntax](#Readline-Init-File-Syntax) |
-| F |  |
-| [`FCEDIT`](#index-FCEDIT) | [Bash Variables](#Bash-Variables) |
-| [`FIGNORE`](#index-FIGNORE) | [Bash Variables](#Bash-Variables) |
-| [`force-meta-prefix`](#index-force_002dmeta_002dprefix) | [Readline Init File Syntax](#Readline-Init-File-Syntax) |
-| [`FUNCNAME`](#index-FUNCNAME) | [Bash Variables](#Bash-Variables) |
-| [`FUNCNEST`](#index-FUNCNEST) | [Bash Variables](#Bash-Variables) |
-| G |  |
-| [`GLOBIGNORE`](#index-GLOBIGNORE) | [Bash Variables](#Bash-Variables) |
-| [`GLOBSORT`](#index-GLOBSORT) | [Bash Variables](#Bash-Variables) |
-| [`GROUPS`](#index-GROUPS) | [Bash Variables](#Bash-Variables) |
-| H |  |
-| [`histchars`](#index-histchars) | [Bash Variables](#Bash-Variables) |
-| [`HISTCMD`](#index-HISTCMD) | [Bash Variables](#Bash-Variables) |
-| [`HISTCONTROL`](#index-HISTCONTROL) | [Bash Variables](#Bash-Variables) |
-| [`HISTFILE`](#index-HISTFILE) | [Bash Variables](#Bash-Variables) |
-| [`HISTFILESIZE`](#index-HISTFILESIZE) | [Bash Variables](#Bash-Variables) |
-| [`HISTIGNORE`](#index-HISTIGNORE) | [Bash Variables](#Bash-Variables) |
-| [`history-preserve-point`](#index-history_002dpreserve_002dpoint) | [Readline Init File Syntax](#Readline-Init-File-Syntax) |
-| [`history-size`](#index-history_002dsize) | [Readline Init File Syntax](#Readline-Init-File-Syntax) |
-| [`HISTSIZE`](#index-HISTSIZE) | [Bash Variables](#Bash-Variables) |
-| [`HISTTIMEFORMAT`](#index-HISTTIMEFORMAT) | [Bash Variables](#Bash-Variables) |
-| [`HOME`](#index-HOME) | [Bourne Shell Variables](#Bourne-Shell-Variables) |
-| [`horizontal-scroll-mode`](#index-horizontal_002dscroll_002dmode) | [Readline Init File Syntax](#Readline-Init-File-Syntax) |
-| [`HOSTFILE`](#index-HOSTFILE) | [Bash Variables](#Bash-Variables) |
-| [`HOSTNAME`](#index-HOSTNAME) | [Bash Variables](#Bash-Variables) |
-| [`HOSTTYPE`](#index-HOSTTYPE) | [Bash Variables](#Bash-Variables) |
-| I |  |
-| [`IFS`](#index-IFS) | [Bourne Shell Variables](#Bourne-Shell-Variables) |
-| [`IGNOREEOF`](#index-IGNOREEOF) | [Bash Variables](#Bash-Variables) |
-| [`input-meta`](#index-input_002dmeta) | [Readline Init File Syntax](#Readline-Init-File-Syntax) |
-| [`INPUTRC`](#index-INPUTRC) | [Bash Variables](#Bash-Variables) |
-| [`INSIDE_EMACS`](#index-INSIDE_005fEMACS) | [Bash Variables](#Bash-Variables) |
-| [`isearch-terminators`](#index-isearch_002dterminators) | [Readline Init File Syntax](#Readline-Init-File-Syntax) |
-| K |  |
-| [`keymap`](#index-keymap) | [Readline Init File Syntax](#Readline-Init-File-Syntax) |
-| L |  |
-| [`LANG`](#index-LANG) | [Creating Internationalized Scripts](#Creating-Internationalized-Scripts) |
-| [`LANG`](#index-LANG-1) | [Bash Variables](#Bash-Variables) |
-| [`LC_ALL`](#index-LC_005fALL) | [Bash Variables](#Bash-Variables) |
-| [`LC_COLLATE`](#index-LC_005fCOLLATE) | [Bash Variables](#Bash-Variables) |
-| [`LC_CTYPE`](#index-LC_005fCTYPE) | [Bash Variables](#Bash-Variables) |
-| [`LC_MESSAGES`](#index-LC_005fMESSAGES) | [Creating Internationalized Scripts](#Creating-Internationalized-Scripts) |
-| [`LC_MESSAGES`](#index-LC_005fMESSAGES-1) | [Bash Variables](#Bash-Variables) |
-| [`LC_NUMERIC`](#index-LC_005fNUMERIC) | [Bash Variables](#Bash-Variables) |
-| [`LC_TIME`](#index-LC_005fTIME) | [Bash Variables](#Bash-Variables) |
-| [`LINENO`](#index-LINENO) | [Bash Variables](#Bash-Variables) |
-| [`LINES`](#index-LINES) | [Bash Variables](#Bash-Variables) |
-| M |  |
-| [`MACHTYPE`](#index-MACHTYPE) | [Bash Variables](#Bash-Variables) |
-| [`MAIL`](#index-MAIL) | [Bourne Shell Variables](#Bourne-Shell-Variables) |
-| [`MAILCHECK`](#index-MAILCHECK) | [Bash Variables](#Bash-Variables) |
-| [`MAILPATH`](#index-MAILPATH) | [Bourne Shell Variables](#Bourne-Shell-Variables) |
-| [`MAPFILE`](#index-MAPFILE) | [Bash Variables](#Bash-Variables) |
-| [`mark-modified-lines`](#index-mark_002dmodified_002dlines) | [Readline Init File Syntax](#Readline-Init-File-Syntax) |
-| [`mark-symlinked-directories`](#index-mark_002dsymlinked_002ddirectories) | [Readline Init File Syntax](#Readline-Init-File-Syntax) |
-| [`match-hidden-files`](#index-match_002dhidden_002dfiles) | [Readline Init File Syntax](#Readline-Init-File-Syntax) |
-| [`menu-complete-display-prefix`](#index-menu_002dcomplete_002ddisplay_002dprefix) | [Readline Init File Syntax](#Readline-Init-File-Syntax) |
-| [`meta-flag`](#index-meta_002dflag) | [Readline Init File Syntax](#Readline-Init-File-Syntax) |
-| O |  |
-| [`OLDPWD`](#index-OLDPWD) | [Bash Variables](#Bash-Variables) |
-| [`OPTARG`](#index-OPTARG) | [Bourne Shell Variables](#Bourne-Shell-Variables) |
-| [`OPTERR`](#index-OPTERR) | [Bash Variables](#Bash-Variables) |
-| [`OPTIND`](#index-OPTIND) | [Bourne Shell Variables](#Bourne-Shell-Variables) |
-| [`OSTYPE`](#index-OSTYPE) | [Bash Variables](#Bash-Variables) |
-| [`output-meta`](#index-output_002dmeta) | [Readline Init File Syntax](#Readline-Init-File-Syntax) |
-| P |  |
-| [`page-completions`](#index-page_002dcompletions) | [Readline Init File Syntax](#Readline-Init-File-Syntax) |
-| [`PATH`](#index-PATH) | [Bourne Shell Variables](#Bourne-Shell-Variables) |
-| [`PIPESTATUS`](#index-PIPESTATUS) | [Bash Variables](#Bash-Variables) |
-| [`POSIXLY_CORRECT`](#index-POSIXLY_005fCORRECT) | [Bash Variables](#Bash-Variables) |
-| [`PPID`](#index-PPID) | [Bash Variables](#Bash-Variables) |
-| [`PROMPT_COMMAND`](#index-PROMPT_005fCOMMAND) | [Bash Variables](#Bash-Variables) |
-| [`PROMPT_DIRTRIM`](#index-PROMPT_005fDIRTRIM) | [Bash Variables](#Bash-Variables) |
-| [`PS0`](#index-PS0) | [Bash Variables](#Bash-Variables) |
-| [`PS1`](#index-PS1) | [Bourne Shell Variables](#Bourne-Shell-Variables) |
-| [`PS2`](#index-PS2) | [Bourne Shell Variables](#Bourne-Shell-Variables) |
-| [`PS3`](#index-PS3) | [Bash Variables](#Bash-Variables) |
-| [`PS4`](#index-PS4) | [Bash Variables](#Bash-Variables) |
-| [`PWD`](#index-PWD) | [Bash Variables](#Bash-Variables) |
-| R |  |
-| [`RANDOM`](#index-RANDOM) | [Bash Variables](#Bash-Variables) |
-| [`READLINE_ARGUMENT`](#index-READLINE_005fARGUMENT) | [Bash Variables](#Bash-Variables) |
-| [`READLINE_LINE`](#index-READLINE_005fLINE) | [Bash Variables](#Bash-Variables) |
-| [`READLINE_MARK`](#index-READLINE_005fMARK) | [Bash Variables](#Bash-Variables) |
-| [`READLINE_POINT`](#index-READLINE_005fPOINT) | [Bash Variables](#Bash-Variables) |
-| [`REPLY`](#index-REPLY) | [Bash Variables](#Bash-Variables) |
-| [`revert-all-at-newline`](#index-revert_002dall_002dat_002dnewline) | [Readline Init File Syntax](#Readline-Init-File-Syntax) |
-| S |  |
-| [`search-ignore-case`](#index-search_002dignore_002dcase) | [Readline Init File Syntax](#Readline-Init-File-Syntax) |
-| [`SECONDS`](#index-SECONDS) | [Bash Variables](#Bash-Variables) |
-| [`SHELL`](#index-SHELL) | [Bash Variables](#Bash-Variables) |
-| [`SHELLOPTS`](#index-SHELLOPTS) | [Bash Variables](#Bash-Variables) |
-| [`SHLVL`](#index-SHLVL) | [Bash Variables](#Bash-Variables) |
-| [`show-all-if-ambiguous`](#index-show_002dall_002dif_002dambiguous) | [Readline Init File Syntax](#Readline-Init-File-Syntax) |
-| [`show-all-if-unmodified`](#index-show_002dall_002dif_002dunmodified) | [Readline Init File Syntax](#Readline-Init-File-Syntax) |
-| [`show-mode-in-prompt`](#index-show_002dmode_002din_002dprompt) | [Readline Init File Syntax](#Readline-Init-File-Syntax) |
-| [`skip-completed-text`](#index-skip_002dcompleted_002dtext) | [Readline Init File Syntax](#Readline-Init-File-Syntax) |
-| [`SRANDOM`](#index-SRANDOM) | [Bash Variables](#Bash-Variables) |
-| T |  |
-| [`TEXTDOMAIN`](#index-TEXTDOMAIN) | [Creating Internationalized Scripts](#Creating-Internationalized-Scripts) |
-| [`TEXTDOMAINDIR`](#index-TEXTDOMAINDIR) | [Creating Internationalized Scripts](#Creating-Internationalized-Scripts) |
-| [`TIMEFORMAT`](#index-TIMEFORMAT) | [Bash Variables](#Bash-Variables) |
-| [`TMOUT`](#index-TMOUT) | [Bash Variables](#Bash-Variables) |
-| [`TMPDIR`](#index-TMPDIR) | [Bash Variables](#Bash-Variables) |
-| U |  |
-| [`UID`](#index-UID) | [Bash Variables](#Bash-Variables) |
-| V |  |
-| [`vi-cmd-mode-string`](#index-vi_002dcmd_002dmode_002dstring) | [Readline Init File Syntax](#Readline-Init-File-Syntax) |
-| [`vi-ins-mode-string`](#index-vi_002dins_002dmode_002dstring) | [Readline Init File Syntax](#Readline-Init-File-Syntax) |
-| [`visible-stats`](#index-visible_002dstats) | [Readline Init File Syntax](#Readline-Init-File-Syntax) |
-
-| Jump to: | _-!?@*#$0ABCDEFGHIKLMOPRSTUV |
+| Jump to: | [**_**](#Variable-Index_vr_symbol-1) [**-**](#Variable-Index_vr_symbol-2) [**!**](#Variable-Index_vr_symbol-3) [**?**](#Variable-Index_vr_symbol-4) [**@**](#Variable-Index_vr_symbol-5) [*****](#Variable-Index_vr_symbol-6) [**#**](#Variable-Index_vr_symbol-7) [**$**](#Variable-Index_vr_symbol-8) [**0**](#Variable-Index_vr_symbol-9) [**A**](#Variable-Index_vr_letter-A) [**B**](#Variable-Index_vr_letter-B) [**C**](#Variable-Index_vr_letter-C) [**D**](#Variable-Index_vr_letter-D) [**E**](#Variable-Index_vr_letter-E) [**F**](#Variable-Index_vr_letter-F) [**G**](#Variable-Index_vr_letter-G) [**H**](#Variable-Index_vr_letter-H) [**I**](#Variable-Index_vr_letter-I) [**K**](#Variable-Index_vr_letter-K) [**L**](#Variable-Index_vr_letter-L) [**M**](#Variable-Index_vr_letter-M) [**O**](#Variable-Index_vr_letter-O) [**P**](#Variable-Index_vr_letter-P) [**R**](#Variable-Index_vr_letter-R) [**S**](#Variable-Index_vr_letter-S) [**T**](#Variable-Index_vr_letter-T) [**U**](#Variable-Index_vr_letter-U) [**V**](#Variable-Index_vr_letter-V) |
 |---|---|
 
-| Jump to: | ABCDEFGHIKMNOPQRSTUY |
+|  | Index Entry | Section |
+|---|---|---|
+| _ |  |  |
+|  | [`_`](#index-_005f) | [Bash Variables](#Bash-Variables) |
+| - |  |  |
+|  | [`-`](#index-_002d) | [Special Parameters](#Special-Parameters) |
+| ! |  |  |
+|  | [`!`](#index-_0021-1) | [Special Parameters](#Special-Parameters) |
+| ? |  |  |
+|  | [`?`](#index-_003f) | [Special Parameters](#Special-Parameters) |
+| @ |  |  |
+|  | [`@`](#index-_0040) | [Special Parameters](#Special-Parameters) |
+| * |  |  |
+|  | [`*`](#index-_002a) | [Special Parameters](#Special-Parameters) |
+| # |  |  |
+|  | [`#`](#index-_0023) | [Special Parameters](#Special-Parameters) |
+| $ |  |  |
+|  | [`$`](#index-_0024) | [Special Parameters](#Special-Parameters) |
+|  | [`$_`](#index-_0024_005f) | [Bash Variables](#Bash-Variables) |
+|  | [`$-`](#index-_0024_002d) | [Special Parameters](#Special-Parameters) |
+|  | [`$!`](#index-_0024_0021) | [Special Parameters](#Special-Parameters) |
+|  | [`$?`](#index-_0024_003f) | [Special Parameters](#Special-Parameters) |
+|  | [`$@`](#index-_0024_0040) | [Special Parameters](#Special-Parameters) |
+|  | [`$*`](#index-_0024_002a) | [Special Parameters](#Special-Parameters) |
+|  | [`$#`](#index-_0024_0023) | [Special Parameters](#Special-Parameters) |
+|  | [`$$`](#index-_0024_0024) | [Special Parameters](#Special-Parameters) |
+|  | [`$0`](#index-_00240) | [Special Parameters](#Special-Parameters) |
+| 0 |  |  |
+|  | [`0`](#index-0) | [Special Parameters](#Special-Parameters) |
+| A |  |  |
+|  | [`active-region-end-color`](#index-active_002dregion_002dend_002dcolor) | [Readline Init File Syntax](#Readline-Init-File-Syntax) |
+|  | [`active-region-start-color`](#index-active_002dregion_002dstart_002dcolor) | [Readline Init File Syntax](#Readline-Init-File-Syntax) |
+|  | [`auto_resume`](#index-auto_005fresume) | [Job Control Variables](#Job-Control-Variables) |
+| B |  |  |
+|  | [`BASH`](#index-BASH) | [Bash Variables](#Bash-Variables) |
+|  | [`BASH_ALIASES`](#index-BASH_005fALIASES) | [Bash Variables](#Bash-Variables) |
+|  | [`BASH_ARGC`](#index-BASH_005fARGC) | [Bash Variables](#Bash-Variables) |
+|  | [`BASH_ARGV`](#index-BASH_005fARGV) | [Bash Variables](#Bash-Variables) |
+|  | [`BASH_ARGV0`](#index-BASH_005fARGV0) | [Bash Variables](#Bash-Variables) |
+|  | [`BASH_CMDS`](#index-BASH_005fCMDS) | [Bash Variables](#Bash-Variables) |
+|  | [`BASH_COMMAND`](#index-BASH_005fCOMMAND) | [Bash Variables](#Bash-Variables) |
+|  | [`BASH_COMPAT`](#index-BASH_005fCOMPAT) | [Bash Variables](#Bash-Variables) |
+|  | [`BASH_ENV`](#index-BASH_005fENV) | [Bash Variables](#Bash-Variables) |
+|  | [`BASH_EXECUTION_STRING`](#index-BASH_005fEXECUTION_005fSTRING) | [Bash Variables](#Bash-Variables) |
+|  | [`BASH_LINENO`](#index-BASH_005fLINENO) | [Bash Variables](#Bash-Variables) |
+|  | [`BASH_LOADABLES_PATH`](#index-BASH_005fLOADABLES_005fPATH) | [Bash Variables](#Bash-Variables) |
+|  | [`BASH_MONOSECONDS`](#index-BASH_005fMONOSECONDS) | [Bash Variables](#Bash-Variables) |
+|  | [`BASH_REMATCH`](#index-BASH_005fREMATCH) | [Bash Variables](#Bash-Variables) |
+|  | [`BASH_SOURCE`](#index-BASH_005fSOURCE) | [Bash Variables](#Bash-Variables) |
+|  | [`BASH_SUBSHELL`](#index-BASH_005fSUBSHELL) | [Bash Variables](#Bash-Variables) |
+|  | [`BASH_TRAPSIG`](#index-BASH_005fTRAPSIG) | [Bash Variables](#Bash-Variables) |
+|  | [`BASH_VERSINFO`](#index-BASH_005fVERSINFO) | [Bash Variables](#Bash-Variables) |
+|  | [`BASH_VERSION`](#index-BASH_005fVERSION) | [Bash Variables](#Bash-Variables) |
+|  | [`BASH_XTRACEFD`](#index-BASH_005fXTRACEFD) | [Bash Variables](#Bash-Variables) |
+|  | [`BASHOPTS`](#index-BASHOPTS) | [Bash Variables](#Bash-Variables) |
+|  | [`BASHPID`](#index-BASHPID) | [Bash Variables](#Bash-Variables) |
+|  | [`bell-style`](#index-bell_002dstyle) | [Readline Init File Syntax](#Readline-Init-File-Syntax) |
+|  | [`bind-tty-special-chars`](#index-bind_002dtty_002dspecial_002dchars) | [Readline Init File Syntax](#Readline-Init-File-Syntax) |
+|  | [`blink-matching-paren`](#index-blink_002dmatching_002dparen) | [Readline Init File Syntax](#Readline-Init-File-Syntax) |
+| C |  |  |
+|  | [`CDPATH`](#index-CDPATH) | [Bourne Shell Variables](#Bourne-Shell-Variables) |
+|  | [`CHILD_MAX`](#index-CHILD_005fMAX) | [Bash Variables](#Bash-Variables) |
+|  | [`colored-completion-prefix`](#index-colored_002dcompletion_002dprefix) | [Readline Init File Syntax](#Readline-Init-File-Syntax) |
+|  | [`colored-stats`](#index-colored_002dstats) | [Readline Init File Syntax](#Readline-Init-File-Syntax) |
+|  | [`COLUMNS`](#index-COLUMNS) | [Bash Variables](#Bash-Variables) |
+|  | [`comment-begin`](#index-comment_002dbegin) | [Readline Init File Syntax](#Readline-Init-File-Syntax) |
+|  | [`COMP_CWORD`](#index-COMP_005fCWORD) | [Bash Variables](#Bash-Variables) |
+|  | [`COMP_KEY`](#index-COMP_005fKEY) | [Bash Variables](#Bash-Variables) |
+|  | [`COMP_LINE`](#index-COMP_005fLINE) | [Bash Variables](#Bash-Variables) |
+|  | [`COMP_POINT`](#index-COMP_005fPOINT) | [Bash Variables](#Bash-Variables) |
+|  | [`COMP_TYPE`](#index-COMP_005fTYPE) | [Bash Variables](#Bash-Variables) |
+|  | [`COMP_WORDBREAKS`](#index-COMP_005fWORDBREAKS) | [Bash Variables](#Bash-Variables) |
+|  | [`COMP_WORDS`](#index-COMP_005fWORDS) | [Bash Variables](#Bash-Variables) |
+|  | [`completion-display-width`](#index-completion_002ddisplay_002dwidth) | [Readline Init File Syntax](#Readline-Init-File-Syntax) |
+|  | [`completion-ignore-case`](#index-completion_002dignore_002dcase) | [Readline Init File Syntax](#Readline-Init-File-Syntax) |
+|  | [`completion-map-case`](#index-completion_002dmap_002dcase) | [Readline Init File Syntax](#Readline-Init-File-Syntax) |
+|  | [`completion-prefix-display-length`](#index-completion_002dprefix_002ddisplay_002dlength) | [Readline Init File Syntax](#Readline-Init-File-Syntax) |
+|  | [`completion-query-items`](#index-completion_002dquery_002ditems) | [Readline Init File Syntax](#Readline-Init-File-Syntax) |
+|  | [`COMPREPLY`](#index-COMPREPLY) | [Bash Variables](#Bash-Variables) |
+|  | [`convert-meta`](#index-convert_002dmeta) | [Readline Init File Syntax](#Readline-Init-File-Syntax) |
+|  | [`COPROC`](#index-COPROC) | [Bash Variables](#Bash-Variables) |
+| D |  |  |
+|  | [`DIRSTACK`](#index-DIRSTACK) | [Bash Variables](#Bash-Variables) |
+|  | [`disable-completion`](#index-disable_002dcompletion) | [Readline Init File Syntax](#Readline-Init-File-Syntax) |
+| E |  |  |
+|  | [`echo-control-characters`](#index-echo_002dcontrol_002dcharacters) | [Readline Init File Syntax](#Readline-Init-File-Syntax) |
+|  | [`editing-mode`](#index-editing_002dmode) | [Readline Init File Syntax](#Readline-Init-File-Syntax) |
+|  | [`EMACS`](#index-EMACS) | [Bash Variables](#Bash-Variables) |
+|  | [`emacs-mode-string`](#index-emacs_002dmode_002dstring) | [Readline Init File Syntax](#Readline-Init-File-Syntax) |
+|  | [`enable-active-region The`](#index-enable_002dactive_002dregion-The) | [Readline Init File Syntax](#Readline-Init-File-Syntax) |
+|  | [`enable-bracketed-paste`](#index-enable_002dbracketed_002dpaste) | [Readline Init File Syntax](#Readline-Init-File-Syntax) |
+|  | [`enable-keypad`](#index-enable_002dkeypad) | [Readline Init File Syntax](#Readline-Init-File-Syntax) |
+|  | [`enable-meta-key`](#index-enable_002dmeta_002dkey) | [Readline Init File Syntax](#Readline-Init-File-Syntax) |
+|  | [`ENV`](#index-ENV) | [Bash Variables](#Bash-Variables) |
+|  | [`EPOCHREALTIME`](#index-EPOCHREALTIME) | [Bash Variables](#Bash-Variables) |
+|  | [`EPOCHSECONDS`](#index-EPOCHSECONDS) | [Bash Variables](#Bash-Variables) |
+|  | [`EUID`](#index-EUID) | [Bash Variables](#Bash-Variables) |
+|  | [`EXECIGNORE`](#index-EXECIGNORE) | [Bash Variables](#Bash-Variables) |
+|  | [`expand-tilde`](#index-expand_002dtilde) | [Readline Init File Syntax](#Readline-Init-File-Syntax) |
+| F |  |  |
+|  | [`FCEDIT`](#index-FCEDIT) | [Bash Variables](#Bash-Variables) |
+|  | [`FIGNORE`](#index-FIGNORE) | [Bash Variables](#Bash-Variables) |
+|  | [`force-meta-prefix`](#index-force_002dmeta_002dprefix) | [Readline Init File Syntax](#Readline-Init-File-Syntax) |
+|  | [`FUNCNAME`](#index-FUNCNAME) | [Bash Variables](#Bash-Variables) |
+|  | [`FUNCNEST`](#index-FUNCNEST) | [Bash Variables](#Bash-Variables) |
+| G |  |  |
+|  | [`GLOBIGNORE`](#index-GLOBIGNORE) | [Bash Variables](#Bash-Variables) |
+|  | [`GLOBSORT`](#index-GLOBSORT) | [Bash Variables](#Bash-Variables) |
+|  | [`GROUPS`](#index-GROUPS) | [Bash Variables](#Bash-Variables) |
+| H |  |  |
+|  | [`histchars`](#index-histchars) | [Bash Variables](#Bash-Variables) |
+|  | [`HISTCMD`](#index-HISTCMD) | [Bash Variables](#Bash-Variables) |
+|  | [`HISTCONTROL`](#index-HISTCONTROL) | [Bash Variables](#Bash-Variables) |
+|  | [`HISTFILE`](#index-HISTFILE) | [Bash Variables](#Bash-Variables) |
+|  | [`HISTFILESIZE`](#index-HISTFILESIZE) | [Bash Variables](#Bash-Variables) |
+|  | [`HISTIGNORE`](#index-HISTIGNORE) | [Bash Variables](#Bash-Variables) |
+|  | [`history-preserve-point`](#index-history_002dpreserve_002dpoint) | [Readline Init File Syntax](#Readline-Init-File-Syntax) |
+|  | [`history-size`](#index-history_002dsize) | [Readline Init File Syntax](#Readline-Init-File-Syntax) |
+|  | [`HISTSIZE`](#index-HISTSIZE) | [Bash Variables](#Bash-Variables) |
+|  | [`HISTTIMEFORMAT`](#index-HISTTIMEFORMAT) | [Bash Variables](#Bash-Variables) |
+|  | [`HOME`](#index-HOME) | [Bourne Shell Variables](#Bourne-Shell-Variables) |
+|  | [`horizontal-scroll-mode`](#index-horizontal_002dscroll_002dmode) | [Readline Init File Syntax](#Readline-Init-File-Syntax) |
+|  | [`HOSTFILE`](#index-HOSTFILE) | [Bash Variables](#Bash-Variables) |
+|  | [`HOSTNAME`](#index-HOSTNAME) | [Bash Variables](#Bash-Variables) |
+|  | [`HOSTTYPE`](#index-HOSTTYPE) | [Bash Variables](#Bash-Variables) |
+| I |  |  |
+|  | [`IFS`](#index-IFS) | [Bourne Shell Variables](#Bourne-Shell-Variables) |
+|  | [`IGNOREEOF`](#index-IGNOREEOF) | [Bash Variables](#Bash-Variables) |
+|  | [`input-meta`](#index-input_002dmeta) | [Readline Init File Syntax](#Readline-Init-File-Syntax) |
+|  | [`INPUTRC`](#index-INPUTRC) | [Bash Variables](#Bash-Variables) |
+|  | [`INSIDE_EMACS`](#index-INSIDE_005fEMACS) | [Bash Variables](#Bash-Variables) |
+|  | [`isearch-terminators`](#index-isearch_002dterminators) | [Readline Init File Syntax](#Readline-Init-File-Syntax) |
+| K |  |  |
+|  | [`keymap`](#index-keymap) | [Readline Init File Syntax](#Readline-Init-File-Syntax) |
+| L |  |  |
+|  | [`LANG`](#index-LANG) | [Creating Internationalized Scripts](#Creating-Internationalized-Scripts) |
+|  | [`LANG`](#index-LANG-1) | [Bash Variables](#Bash-Variables) |
+|  | [`LC_ALL`](#index-LC_005fALL) | [Bash Variables](#Bash-Variables) |
+|  | [`LC_COLLATE`](#index-LC_005fCOLLATE) | [Bash Variables](#Bash-Variables) |
+|  | [`LC_CTYPE`](#index-LC_005fCTYPE) | [Bash Variables](#Bash-Variables) |
+|  | [`LC_MESSAGES`](#index-LC_005fMESSAGES) | [Creating Internationalized Scripts](#Creating-Internationalized-Scripts) |
+|  | [`LC_MESSAGES`](#index-LC_005fMESSAGES-1) | [Bash Variables](#Bash-Variables) |
+|  | [`LC_NUMERIC`](#index-LC_005fNUMERIC) | [Bash Variables](#Bash-Variables) |
+|  | [`LC_TIME`](#index-LC_005fTIME) | [Bash Variables](#Bash-Variables) |
+|  | [`LINENO`](#index-LINENO) | [Bash Variables](#Bash-Variables) |
+|  | [`LINES`](#index-LINES) | [Bash Variables](#Bash-Variables) |
+| M |  |  |
+|  | [`MACHTYPE`](#index-MACHTYPE) | [Bash Variables](#Bash-Variables) |
+|  | [`MAIL`](#index-MAIL) | [Bourne Shell Variables](#Bourne-Shell-Variables) |
+|  | [`MAILCHECK`](#index-MAILCHECK) | [Bash Variables](#Bash-Variables) |
+|  | [`MAILPATH`](#index-MAILPATH) | [Bourne Shell Variables](#Bourne-Shell-Variables) |
+|  | [`MAPFILE`](#index-MAPFILE) | [Bash Variables](#Bash-Variables) |
+|  | [`mark-modified-lines`](#index-mark_002dmodified_002dlines) | [Readline Init File Syntax](#Readline-Init-File-Syntax) |
+|  | [`mark-symlinked-directories`](#index-mark_002dsymlinked_002ddirectories) | [Readline Init File Syntax](#Readline-Init-File-Syntax) |
+|  | [`match-hidden-files`](#index-match_002dhidden_002dfiles) | [Readline Init File Syntax](#Readline-Init-File-Syntax) |
+|  | [`menu-complete-display-prefix`](#index-menu_002dcomplete_002ddisplay_002dprefix) | [Readline Init File Syntax](#Readline-Init-File-Syntax) |
+|  | [`meta-flag`](#index-meta_002dflag) | [Readline Init File Syntax](#Readline-Init-File-Syntax) |
+| O |  |  |
+|  | [`OLDPWD`](#index-OLDPWD) | [Bash Variables](#Bash-Variables) |
+|  | [`OPTARG`](#index-OPTARG) | [Bourne Shell Variables](#Bourne-Shell-Variables) |
+|  | [`OPTERR`](#index-OPTERR) | [Bash Variables](#Bash-Variables) |
+|  | [`OPTIND`](#index-OPTIND) | [Bourne Shell Variables](#Bourne-Shell-Variables) |
+|  | [`OSTYPE`](#index-OSTYPE) | [Bash Variables](#Bash-Variables) |
+|  | [`output-meta`](#index-output_002dmeta) | [Readline Init File Syntax](#Readline-Init-File-Syntax) |
+| P |  |  |
+|  | [`page-completions`](#index-page_002dcompletions) | [Readline Init File Syntax](#Readline-Init-File-Syntax) |
+|  | [`PATH`](#index-PATH) | [Bourne Shell Variables](#Bourne-Shell-Variables) |
+|  | [`PIPESTATUS`](#index-PIPESTATUS) | [Bash Variables](#Bash-Variables) |
+|  | [`POSIXLY_CORRECT`](#index-POSIXLY_005fCORRECT) | [Bash Variables](#Bash-Variables) |
+|  | [`PPID`](#index-PPID) | [Bash Variables](#Bash-Variables) |
+|  | [`PROMPT_COMMAND`](#index-PROMPT_005fCOMMAND) | [Bash Variables](#Bash-Variables) |
+|  | [`PROMPT_DIRTRIM`](#index-PROMPT_005fDIRTRIM) | [Bash Variables](#Bash-Variables) |
+|  | [`PS0`](#index-PS0) | [Bash Variables](#Bash-Variables) |
+|  | [`PS1`](#index-PS1) | [Bourne Shell Variables](#Bourne-Shell-Variables) |
+|  | [`PS2`](#index-PS2) | [Bourne Shell Variables](#Bourne-Shell-Variables) |
+|  | [`PS3`](#index-PS3) | [Bash Variables](#Bash-Variables) |
+|  | [`PS4`](#index-PS4) | [Bash Variables](#Bash-Variables) |
+|  | [`PWD`](#index-PWD) | [Bash Variables](#Bash-Variables) |
+| R |  |  |
+|  | [`RANDOM`](#index-RANDOM) | [Bash Variables](#Bash-Variables) |
+|  | [`READLINE_ARGUMENT`](#index-READLINE_005fARGUMENT) | [Bash Variables](#Bash-Variables) |
+|  | [`READLINE_LINE`](#index-READLINE_005fLINE) | [Bash Variables](#Bash-Variables) |
+|  | [`READLINE_MARK`](#index-READLINE_005fMARK) | [Bash Variables](#Bash-Variables) |
+|  | [`READLINE_POINT`](#index-READLINE_005fPOINT) | [Bash Variables](#Bash-Variables) |
+|  | [`REPLY`](#index-REPLY) | [Bash Variables](#Bash-Variables) |
+|  | [`revert-all-at-newline`](#index-revert_002dall_002dat_002dnewline) | [Readline Init File Syntax](#Readline-Init-File-Syntax) |
+| S |  |  |
+|  | [`search-ignore-case`](#index-search_002dignore_002dcase) | [Readline Init File Syntax](#Readline-Init-File-Syntax) |
+|  | [`SECONDS`](#index-SECONDS) | [Bash Variables](#Bash-Variables) |
+|  | [`SHELL`](#index-SHELL) | [Bash Variables](#Bash-Variables) |
+|  | [`SHELLOPTS`](#index-SHELLOPTS) | [Bash Variables](#Bash-Variables) |
+|  | [`SHLVL`](#index-SHLVL) | [Bash Variables](#Bash-Variables) |
+|  | [`show-all-if-ambiguous`](#index-show_002dall_002dif_002dambiguous) | [Readline Init File Syntax](#Readline-Init-File-Syntax) |
+|  | [`show-all-if-unmodified`](#index-show_002dall_002dif_002dunmodified) | [Readline Init File Syntax](#Readline-Init-File-Syntax) |
+|  | [`show-mode-in-prompt`](#index-show_002dmode_002din_002dprompt) | [Readline Init File Syntax](#Readline-Init-File-Syntax) |
+|  | [`skip-completed-text`](#index-skip_002dcompleted_002dtext) | [Readline Init File Syntax](#Readline-Init-File-Syntax) |
+|  | [`SRANDOM`](#index-SRANDOM) | [Bash Variables](#Bash-Variables) |
+| T |  |  |
+|  | [`TEXTDOMAIN`](#index-TEXTDOMAIN) | [Creating Internationalized Scripts](#Creating-Internationalized-Scripts) |
+|  | [`TEXTDOMAINDIR`](#index-TEXTDOMAINDIR) | [Creating Internationalized Scripts](#Creating-Internationalized-Scripts) |
+|  | [`TIMEFORMAT`](#index-TIMEFORMAT) | [Bash Variables](#Bash-Variables) |
+|  | [`TMOUT`](#index-TMOUT) | [Bash Variables](#Bash-Variables) |
+|  | [`TMPDIR`](#index-TMPDIR) | [Bash Variables](#Bash-Variables) |
+| U |  |  |
+|  | [`UID`](#index-UID) | [Bash Variables](#Bash-Variables) |
+| V |  |  |
+|  | [`vi-cmd-mode-string`](#index-vi_002dcmd_002dmode_002dstring) | [Readline Init File Syntax](#Readline-Init-File-Syntax) |
+|  | [`vi-ins-mode-string`](#index-vi_002dins_002dmode_002dstring) | [Readline Init File Syntax](#Readline-Init-File-Syntax) |
+|  | [`visible-stats`](#index-visible_002dstats) | [Readline Init File Syntax](#Readline-Init-File-Syntax) |
+
+| Jump to: | [**A**](#Function-Index_fn_letter-A) [**B**](#Function-Index_fn_letter-B) [**C**](#Function-Index_fn_letter-C) [**D**](#Function-Index_fn_letter-D) [**E**](#Function-Index_fn_letter-E) [**F**](#Function-Index_fn_letter-F) [**G**](#Function-Index_fn_letter-G) [**H**](#Function-Index_fn_letter-H) [**I**](#Function-Index_fn_letter-I) [**K**](#Function-Index_fn_letter-K) [**M**](#Function-Index_fn_letter-M) [**N**](#Function-Index_fn_letter-N) [**O**](#Function-Index_fn_letter-O) [**P**](#Function-Index_fn_letter-P) [**Q**](#Function-Index_fn_letter-Q) [**R**](#Function-Index_fn_letter-R) [**S**](#Function-Index_fn_letter-S) [**T**](#Function-Index_fn_letter-T) [**U**](#Function-Index_fn_letter-U) [**Y**](#Function-Index_fn_letter-Y) |
 |---|---|
 
-| Index Entry | Section |
-|---|---|
-| A |  |
-| [`abort (C-g)`](#index-abort-_0028C_002dg_0029) | [Miscellaneous Commands](#Miscellaneous-Commands) |
-| [`accept-line (Newline or Return)`](#index-accept_002dline-_0028Newline-or-Return_0029) | [Commands For History](#Commands-For-History) |
-| [`alias-expand-line ()`](#index-alias_002dexpand_002dline-_0028_0029) | [Miscellaneous Commands](#Miscellaneous-Commands) |
-| B |  |
-| [`backward-char (C-b)`](#index-backward_002dchar-_0028C_002db_0029) | [Commands For Moving](#Commands-For-Moving) |
-| [`backward-delete-char (Rubout)`](#index-backward_002ddelete_002dchar-_0028Rubout_0029) | [Commands For Text](#Commands-For-Text) |
-| [`backward-kill-line (C-x Rubout)`](#index-backward_002dkill_002dline-_0028C_002dx-Rubout_0029) | [Commands For Killing](#Commands-For-Killing) |
-| [`backward-kill-word (M-DEL)`](#index-backward_002dkill_002dword-_0028M_002dDEL_0029) | [Commands For Killing](#Commands-For-Killing) |
-| [`backward-word (M-b)`](#index-backward_002dword-_0028M_002db_0029) | [Commands For Moving](#Commands-For-Moving) |
-| [`beginning-of-history (M-<)`](#index-beginning_002dof_002dhistory-_0028M_002d_003c_0029) | [Commands For History](#Commands-For-History) |
-| [`beginning-of-line (C-a)`](#index-beginning_002dof_002dline-_0028C_002da_0029) | [Commands For Moving](#Commands-For-Moving) |
-| [`bracketed-paste-begin ()`](#index-bracketed_002dpaste_002dbegin-_0028_0029) | [Commands For Text](#Commands-For-Text) |
-| C |  |
-| [`call-last-kbd-macro (C-x e)`](#index-call_002dlast_002dkbd_002dmacro-_0028C_002dx-e_0029) | [Keyboard Macros](#Keyboard-Macros) |
-| [`capitalize-word (M-c)`](#index-capitalize_002dword-_0028M_002dc_0029) | [Commands For Text](#Commands-For-Text) |
-| [`character-search (C-])`](#index-character_002dsearch-_0028C_002d_005d_0029) | [Miscellaneous Commands](#Miscellaneous-Commands) |
-| [`character-search-backward (M-C-])`](#index-character_002dsearch_002dbackward-_0028M_002dC_002d_005d_0029) | [Miscellaneous Commands](#Miscellaneous-Commands) |
-| [`clear-display (M-C-l)`](#index-clear_002ddisplay-_0028M_002dC_002dl_0029) | [Commands For Moving](#Commands-For-Moving) |
-| [`clear-screen (C-l)`](#index-clear_002dscreen-_0028C_002dl_0029) | [Commands For Moving](#Commands-For-Moving) |
-| [`complete (TAB)`](#index-complete-_0028TAB_0029) | [Commands For Completion](#Commands-For-Completion) |
-| [`complete-command (M-!)`](#index-complete_002dcommand-_0028M_002d_0021_0029) | [Commands For Completion](#Commands-For-Completion) |
-| [`complete-filename (M-/)`](#index-complete_002dfilename-_0028M_002d_002f_0029) | [Commands For Completion](#Commands-For-Completion) |
-| [`complete-hostname (M-@)`](#index-complete_002dhostname-_0028M_002d_0040_0029) | [Commands For Completion](#Commands-For-Completion) |
-| [`complete-into-braces (M-{)`](#index-complete_002dinto_002dbraces-_0028M_002d_007b_0029) | [Commands For Completion](#Commands-For-Completion) |
-| [`complete-username (M-~)`](#index-complete_002dusername-_0028M_002d_007e_0029) | [Commands For Completion](#Commands-For-Completion) |
-| [`complete-variable (M-$)`](#index-complete_002dvariable-_0028M_002d_0024_0029) | [Commands For Completion](#Commands-For-Completion) |
-| [`copy-backward-word ()`](#index-copy_002dbackward_002dword-_0028_0029) | [Commands For Killing](#Commands-For-Killing) |
-| [`copy-forward-word ()`](#index-copy_002dforward_002dword-_0028_0029) | [Commands For Killing](#Commands-For-Killing) |
-| [`copy-region-as-kill ()`](#index-copy_002dregion_002das_002dkill-_0028_0029) | [Commands For Killing](#Commands-For-Killing) |
-| D |  |
-| [`dabbrev-expand ()`](#index-dabbrev_002dexpand-_0028_0029) | [Commands For Completion](#Commands-For-Completion) |
-| [`delete-char (C-d)`](#index-delete_002dchar-_0028C_002dd_0029) | [Commands For Text](#Commands-For-Text) |
-| [`delete-char-or-list ()`](#index-delete_002dchar_002dor_002dlist-_0028_0029) | [Commands For Completion](#Commands-For-Completion) |
-| [`delete-horizontal-space ()`](#index-delete_002dhorizontal_002dspace-_0028_0029) | [Commands For Killing](#Commands-For-Killing) |
-| [`digit-argument (M-0, M-1, … M--)`](#index-digit_002dargument-_0028M_002d0_002c-M_002d1_002c-_002e_002e_002e-M_002d_002d_0029) | [Numeric Arguments](#Numeric-Arguments) |
-| [`display-shell-version (C-x C-v)`](#index-display_002dshell_002dversion-_0028C_002dx-C_002dv_0029) | [Miscellaneous Commands](#Miscellaneous-Commands) |
-| [`do-lowercase-version (M-A, M-B, M-x, …)`](#index-do_002dlowercase_002dversion-_0028M_002dA_002c-M_002dB_002c-M_002dx_002c-_002e_002e_002e_0029) | [Miscellaneous Commands](#Miscellaneous-Commands) |
-| [`downcase-word (M-l)`](#index-downcase_002dword-_0028M_002dl_0029) | [Commands For Text](#Commands-For-Text) |
-| [`dump-functions ()`](#index-dump_002dfunctions-_0028_0029) | [Miscellaneous Commands](#Miscellaneous-Commands) |
-| [`dump-macros ()`](#index-dump_002dmacros-_0028_0029) | [Miscellaneous Commands](#Miscellaneous-Commands) |
-| [`dump-variables ()`](#index-dump_002dvariables-_0028_0029) | [Miscellaneous Commands](#Miscellaneous-Commands) |
-| [`dynamic-complete-history (M-TAB)`](#index-dynamic_002dcomplete_002dhistory-_0028M_002dTAB_0029) | [Commands For Completion](#Commands-For-Completion) |
-| E |  |
-| [`edit-and-execute-command (C-x C-e)`](#index-edit_002dand_002dexecute_002dcommand-_0028C_002dx-C_002de_0029) | [Miscellaneous Commands](#Miscellaneous-Commands) |
-| [`end-kbd-macro (C-x ))`](#index-end_002dkbd_002dmacro-_0028C_002dx-_0029_0029) | [Keyboard Macros](#Keyboard-Macros) |
-| [`end-of-file (usually C-d)`](#index-end_002dof_002dfile-_0028usually-C_002dd_0029) | [Commands For Text](#Commands-For-Text) |
-| [`end-of-history (M->)`](#index-end_002dof_002dhistory-_0028M_002d_003e_0029) | [Commands For History](#Commands-For-History) |
-| [`end-of-line (C-e)`](#index-end_002dof_002dline-_0028C_002de_0029) | [Commands For Moving](#Commands-For-Moving) |
-| [`exchange-point-and-mark (C-x C-x)`](#index-exchange_002dpoint_002dand_002dmark-_0028C_002dx-C_002dx_0029) | [Miscellaneous Commands](#Miscellaneous-Commands) |
-| [`execute-named-command (M-x)`](#index-execute_002dnamed_002dcommand-_0028M_002dx_0029) | [Miscellaneous Commands](#Miscellaneous-Commands) |
-| [`export-completions ()`](#index-export_002dcompletions-_0028_0029) | [Commands For Completion](#Commands-For-Completion) |
-| F |  |
-| [`fetch-history ()`](#index-fetch_002dhistory-_0028_0029) | [Commands For History](#Commands-For-History) |
-| [`forward-backward-delete-char ()`](#index-forward_002dbackward_002ddelete_002dchar-_0028_0029) | [Commands For Text](#Commands-For-Text) |
-| [`forward-char (C-f)`](#index-forward_002dchar-_0028C_002df_0029) | [Commands For Moving](#Commands-For-Moving) |
-| [`forward-search-history (C-s)`](#index-forward_002dsearch_002dhistory-_0028C_002ds_0029) | [Commands For History](#Commands-For-History) |
-| [`forward-word (M-f)`](#index-forward_002dword-_0028M_002df_0029) | [Commands For Moving](#Commands-For-Moving) |
-| G |  |
-| [`glob-complete-word (M-g)`](#index-glob_002dcomplete_002dword-_0028M_002dg_0029) | [Miscellaneous Commands](#Miscellaneous-Commands) |
-| [`glob-expand-word (C-x *)`](#index-glob_002dexpand_002dword-_0028C_002dx-_002a_0029) | [Miscellaneous Commands](#Miscellaneous-Commands) |
-| [`glob-list-expansions (C-x g)`](#index-glob_002dlist_002dexpansions-_0028C_002dx-g_0029) | [Miscellaneous Commands](#Miscellaneous-Commands) |
-| H |  |
-| [`history-and-alias-expand-line ()`](#index-history_002dand_002dalias_002dexpand_002dline-_0028_0029) | [Miscellaneous Commands](#Miscellaneous-Commands) |
-| [`history-expand-line (M-^)`](#index-history_002dexpand_002dline-_0028M_002d_005e_0029) | [Miscellaneous Commands](#Miscellaneous-Commands) |
-| [`history-search-backward ()`](#index-history_002dsearch_002dbackward-_0028_0029) | [Commands For History](#Commands-For-History) |
-| [`history-search-forward ()`](#index-history_002dsearch_002dforward-_0028_0029) | [Commands For History](#Commands-For-History) |
-| [`history-substring-search-backward ()`](#index-history_002dsubstring_002dsearch_002dbackward-_0028_0029) | [Commands For History](#Commands-For-History) |
-| [`history-substring-search-forward ()`](#index-history_002dsubstring_002dsearch_002dforward-_0028_0029) | [Commands For History](#Commands-For-History) |
-| I |  |
-| [`insert-comment (M-#)`](#index-insert_002dcomment-_0028M_002d_0023_0029) | [Miscellaneous Commands](#Miscellaneous-Commands) |
-| [`insert-completions (M-*)`](#index-insert_002dcompletions-_0028M_002d_002a_0029) | [Commands For Completion](#Commands-For-Completion) |
-| [`insert-last-argument (M-. or M-_)`](#index-insert_002dlast_002dargument-_0028M_002d_002e-or-M_002d_005f_0029) | [Miscellaneous Commands](#Miscellaneous-Commands) |
-| K |  |
-| [`kill-line (C-k)`](#index-kill_002dline-_0028C_002dk_0029) | [Commands For Killing](#Commands-For-Killing) |
-| [`kill-region ()`](#index-kill_002dregion-_0028_0029) | [Commands For Killing](#Commands-For-Killing) |
-| [`kill-whole-line ()`](#index-kill_002dwhole_002dline-_0028_0029) | [Commands For Killing](#Commands-For-Killing) |
-| [`kill-word (M-d)`](#index-kill_002dword-_0028M_002dd_0029) | [Commands For Killing](#Commands-For-Killing) |
-| M |  |
-| [`magic-space ()`](#index-magic_002dspace-_0028_0029) | [Miscellaneous Commands](#Miscellaneous-Commands) |
-| [`menu-complete ()`](#index-menu_002dcomplete-_0028_0029) | [Commands For Completion](#Commands-For-Completion) |
-| [`menu-complete-backward ()`](#index-menu_002dcomplete_002dbackward-_0028_0029) | [Commands For Completion](#Commands-For-Completion) |
-| N |  |
-| [`next-history (C-n)`](#index-next_002dhistory-_0028C_002dn_0029) | [Commands For History](#Commands-For-History) |
-| [`next-screen-line ()`](#index-next_002dscreen_002dline-_0028_0029) | [Commands For Moving](#Commands-For-Moving) |
-| [`non-incremental-forward-search-history (M-n)`](#index-non_002dincremental_002dforward_002dsearch_002dhistory-_0028M_002dn_0029) | [Commands For History](#Commands-For-History) |
-| [`non-incremental-reverse-search-history (M-p)`](#index-non_002dincremental_002dreverse_002dsearch_002dhistory-_0028M_002dp_0029) | [Commands For History](#Commands-For-History) |
-| O |  |
-| [`operate-and-get-next (C-o)`](#index-operate_002dand_002dget_002dnext-_0028C_002do_0029) | [Commands For History](#Commands-For-History) |
-| [`overwrite-mode ()`](#index-overwrite_002dmode-_0028_0029) | [Commands For Text](#Commands-For-Text) |
-| P |  |
-| [`possible-command-completions (C-x !)`](#index-possible_002dcommand_002dcompletions-_0028C_002dx-_0021_0029) | [Commands For Completion](#Commands-For-Completion) |
-| [`possible-completions (M-?)`](#index-possible_002dcompletions-_0028M_002d_003f_0029) | [Commands For Completion](#Commands-For-Completion) |
-| [`possible-filename-completions (C-x /)`](#index-possible_002dfilename_002dcompletions-_0028C_002dx-_002f_0029) | [Commands For Completion](#Commands-For-Completion) |
-| [`possible-hostname-completions (C-x @)`](#index-possible_002dhostname_002dcompletions-_0028C_002dx-_0040_0029) | [Commands For Completion](#Commands-For-Completion) |
-| [`possible-username-completions (C-x ~)`](#index-possible_002dusername_002dcompletions-_0028C_002dx-_007e_0029) | [Commands For Completion](#Commands-For-Completion) |
-| [`possible-variable-completions (C-x $)`](#index-possible_002dvariable_002dcompletions-_0028C_002dx-_0024_0029) | [Commands For Completion](#Commands-For-Completion) |
-| [`prefix-meta (ESC)`](#index-prefix_002dmeta-_0028ESC_0029) | [Miscellaneous Commands](#Miscellaneous-Commands) |
-| [`previous-history (C-p)`](#index-previous_002dhistory-_0028C_002dp_0029) | [Commands For History](#Commands-For-History) |
-| [`previous-screen-line ()`](#index-previous_002dscreen_002dline-_0028_0029) | [Commands For Moving](#Commands-For-Moving) |
-| [`print-last-kbd-macro ()`](#index-print_002dlast_002dkbd_002dmacro-_0028_0029) | [Keyboard Macros](#Keyboard-Macros) |
-| Q |  |
-| [`quoted-insert (C-q or C-v)`](#index-quoted_002dinsert-_0028C_002dq-or-C_002dv_0029) | [Commands For Text](#Commands-For-Text) |
-| R |  |
-| [`re-read-init-file (C-x C-r)`](#index-re_002dread_002dinit_002dfile-_0028C_002dx-C_002dr_0029) | [Miscellaneous Commands](#Miscellaneous-Commands) |
-| [`redraw-current-line ()`](#index-redraw_002dcurrent_002dline-_0028_0029) | [Commands For Moving](#Commands-For-Moving) |
-| [`reverse-search-history (C-r)`](#index-reverse_002dsearch_002dhistory-_0028C_002dr_0029) | [Commands For History](#Commands-For-History) |
-| [`revert-line (M-r)`](#index-revert_002dline-_0028M_002dr_0029) | [Miscellaneous Commands](#Miscellaneous-Commands) |
-| S |  |
-| [`self-insert (a, b, A, 1, !, …)`](#index-self_002dinsert-_0028a_002c-b_002c-A_002c-1_002c-_0021_002c-_002e_002e_002e_0029) | [Commands For Text](#Commands-For-Text) |
-| [`set-mark (C-@)`](#index-set_002dmark-_0028C_002d_0040_0029) | [Miscellaneous Commands](#Miscellaneous-Commands) |
-| [`shell-backward-kill-word ()`](#index-shell_002dbackward_002dkill_002dword-_0028_0029) | [Commands For Killing](#Commands-For-Killing) |
-| [`shell-backward-word (M-C-b)`](#index-shell_002dbackward_002dword-_0028M_002dC_002db_0029) | [Commands For Moving](#Commands-For-Moving) |
-| [`shell-expand-line (M-C-e)`](#index-shell_002dexpand_002dline-_0028M_002dC_002de_0029) | [Miscellaneous Commands](#Miscellaneous-Commands) |
-| [`shell-forward-word (M-C-f)`](#index-shell_002dforward_002dword-_0028M_002dC_002df_0029) | [Commands For Moving](#Commands-For-Moving) |
-| [`shell-kill-word (M-C-d)`](#index-shell_002dkill_002dword-_0028M_002dC_002dd_0029) | [Commands For Killing](#Commands-For-Killing) |
-| [`shell-transpose-words (M-C-t)`](#index-shell_002dtranspose_002dwords-_0028M_002dC_002dt_0029) | [Commands For Text](#Commands-For-Text) |
-| [`skip-csi-sequence ()`](#index-skip_002dcsi_002dsequence-_0028_0029) | [Miscellaneous Commands](#Miscellaneous-Commands) |
-| [`spell-correct-word (C-x s)`](#index-spell_002dcorrect_002dword-_0028C_002dx-s_0029) | [Miscellaneous Commands](#Miscellaneous-Commands) |
-| [`start-kbd-macro (C-x ()`](#index-start_002dkbd_002dmacro-_0028C_002dx-_0028_0029) | [Keyboard Macros](#Keyboard-Macros) |
-| T |  |
-| [`tilde-expand (M-&)`](#index-tilde_002dexpand-_0028M_002d_0026_0029) | [Miscellaneous Commands](#Miscellaneous-Commands) |
-| [`transpose-chars (C-t)`](#index-transpose_002dchars-_0028C_002dt_0029) | [Commands For Text](#Commands-For-Text) |
-| [`transpose-words (M-t)`](#index-transpose_002dwords-_0028M_002dt_0029) | [Commands For Text](#Commands-For-Text) |
-| U |  |
-| [`undo (C-_ or C-x C-u)`](#index-undo-_0028C_002d_005f-or-C_002dx-C_002du_0029) | [Miscellaneous Commands](#Miscellaneous-Commands) |
-| [`universal-argument ()`](#index-universal_002dargument-_0028_0029) | [Numeric Arguments](#Numeric-Arguments) |
-| [`unix-filename-rubout ()`](#index-unix_002dfilename_002drubout-_0028_0029) | [Commands For Killing](#Commands-For-Killing) |
-| [`unix-line-discard (C-u)`](#index-unix_002dline_002ddiscard-_0028C_002du_0029) | [Commands For Killing](#Commands-For-Killing) |
-| [`unix-word-rubout (C-w)`](#index-unix_002dword_002drubout-_0028C_002dw_0029) | [Commands For Killing](#Commands-For-Killing) |
-| [`upcase-word (M-u)`](#index-upcase_002dword-_0028M_002du_0029) | [Commands For Text](#Commands-For-Text) |
-| Y |  |
-| [`yank (C-y)`](#index-yank-_0028C_002dy_0029) | [Commands For Killing](#Commands-For-Killing) |
-| [`yank-last-arg (M-. or M-_)`](#index-yank_002dlast_002darg-_0028M_002d_002e-or-M_002d_005f_0029) | [Commands For History](#Commands-For-History) |
-| [`yank-nth-arg (M-C-y)`](#index-yank_002dnth_002darg-_0028M_002dC_002dy_0029) | [Commands For History](#Commands-For-History) |
-| [`yank-pop (M-y)`](#index-yank_002dpop-_0028M_002dy_0029) | [Commands For Killing](#Commands-For-Killing) |
+|  | Index Entry | Section |
+|---|---|---|
+| A |  |  |
+|  | [`abort (C-g)`](#index-abort-_0028C_002dg_0029) | [Miscellaneous Commands](#Miscellaneous-Commands) |
+|  | [`accept-line (Newline or Return)`](#index-accept_002dline-_0028Newline-or-Return_0029) | [Commands For History](#Commands-For-History) |
+|  | [`alias-expand-line ()`](#index-alias_002dexpand_002dline-_0028_0029) | [Miscellaneous Commands](#Miscellaneous-Commands) |
+| B |  |  |
+|  | [`backward-char (C-b)`](#index-backward_002dchar-_0028C_002db_0029) | [Commands For Moving](#Commands-For-Moving) |
+|  | [`backward-delete-char (Rubout)`](#index-backward_002ddelete_002dchar-_0028Rubout_0029) | [Commands For Text](#Commands-For-Text) |
+|  | [`backward-kill-line (C-x Rubout)`](#index-backward_002dkill_002dline-_0028C_002dx-Rubout_0029) | [Commands For Killing](#Commands-For-Killing) |
+|  | [`backward-kill-word (M-DEL)`](#index-backward_002dkill_002dword-_0028M_002dDEL_0029) | [Commands For Killing](#Commands-For-Killing) |
+|  | [`backward-word (M-b)`](#index-backward_002dword-_0028M_002db_0029) | [Commands For Moving](#Commands-For-Moving) |
+|  | [`beginning-of-history (M-<)`](#index-beginning_002dof_002dhistory-_0028M_002d_003c_0029) | [Commands For History](#Commands-For-History) |
+|  | [`beginning-of-line (C-a)`](#index-beginning_002dof_002dline-_0028C_002da_0029) | [Commands For Moving](#Commands-For-Moving) |
+|  | [`bracketed-paste-begin ()`](#index-bracketed_002dpaste_002dbegin-_0028_0029) | [Commands For Text](#Commands-For-Text) |
+| C |  |  |
+|  | [`call-last-kbd-macro (C-x e)`](#index-call_002dlast_002dkbd_002dmacro-_0028C_002dx-e_0029) | [Keyboard Macros](#Keyboard-Macros) |
+|  | [`capitalize-word (M-c)`](#index-capitalize_002dword-_0028M_002dc_0029) | [Commands For Text](#Commands-For-Text) |
+|  | [`character-search (C-])`](#index-character_002dsearch-_0028C_002d_005d_0029) | [Miscellaneous Commands](#Miscellaneous-Commands) |
+|  | [`character-search-backward (M-C-])`](#index-character_002dsearch_002dbackward-_0028M_002dC_002d_005d_0029) | [Miscellaneous Commands](#Miscellaneous-Commands) |
+|  | [`clear-display (M-C-l)`](#index-clear_002ddisplay-_0028M_002dC_002dl_0029) | [Commands For Moving](#Commands-For-Moving) |
+|  | [`clear-screen (C-l)`](#index-clear_002dscreen-_0028C_002dl_0029) | [Commands For Moving](#Commands-For-Moving) |
+|  | [`complete (TAB)`](#index-complete-_0028TAB_0029) | [Commands For Completion](#Commands-For-Completion) |
+|  | [`complete-command (M-!)`](#index-complete_002dcommand-_0028M_002d_0021_0029) | [Commands For Completion](#Commands-For-Completion) |
+|  | [`complete-filename (M-/)`](#index-complete_002dfilename-_0028M_002d_002f_0029) | [Commands For Completion](#Commands-For-Completion) |
+|  | [`complete-hostname (M-@)`](#index-complete_002dhostname-_0028M_002d_0040_0029) | [Commands For Completion](#Commands-For-Completion) |
+|  | [`complete-into-braces (M-{)`](#index-complete_002dinto_002dbraces-_0028M_002d_007b_0029) | [Commands For Completion](#Commands-For-Completion) |
+|  | [`complete-username (M-~)`](#index-complete_002dusername-_0028M_002d_007e_0029) | [Commands For Completion](#Commands-For-Completion) |
+|  | [`complete-variable (M-$)`](#index-complete_002dvariable-_0028M_002d_0024_0029) | [Commands For Completion](#Commands-For-Completion) |
+|  | [`copy-backward-word ()`](#index-copy_002dbackward_002dword-_0028_0029) | [Commands For Killing](#Commands-For-Killing) |
+|  | [`copy-forward-word ()`](#index-copy_002dforward_002dword-_0028_0029) | [Commands For Killing](#Commands-For-Killing) |
+|  | [`copy-region-as-kill ()`](#index-copy_002dregion_002das_002dkill-_0028_0029) | [Commands For Killing](#Commands-For-Killing) |
+| D |  |  |
+|  | [`dabbrev-expand ()`](#index-dabbrev_002dexpand-_0028_0029) | [Commands For Completion](#Commands-For-Completion) |
+|  | [`delete-char (C-d)`](#index-delete_002dchar-_0028C_002dd_0029) | [Commands For Text](#Commands-For-Text) |
+|  | [`delete-char-or-list ()`](#index-delete_002dchar_002dor_002dlist-_0028_0029) | [Commands For Completion](#Commands-For-Completion) |
+|  | [`delete-horizontal-space ()`](#index-delete_002dhorizontal_002dspace-_0028_0029) | [Commands For Killing](#Commands-For-Killing) |
+|  | [`digit-argument (M-0, M-1, … M--)`](#index-digit_002dargument-_0028M_002d0_002c-M_002d1_002c-_002e_002e_002e-M_002d_002d_0029) | [Numeric Arguments](#Numeric-Arguments) |
+|  | [`display-shell-version (C-x C-v)`](#index-display_002dshell_002dversion-_0028C_002dx-C_002dv_0029) | [Miscellaneous Commands](#Miscellaneous-Commands) |
+|  | [`do-lowercase-version (M-A, M-B, M-x, …)`](#index-do_002dlowercase_002dversion-_0028M_002dA_002c-M_002dB_002c-M_002dx_002c-_002e_002e_002e_0029) | [Miscellaneous Commands](#Miscellaneous-Commands) |
+|  | [`downcase-word (M-l)`](#index-downcase_002dword-_0028M_002dl_0029) | [Commands For Text](#Commands-For-Text) |
+|  | [`dump-functions ()`](#index-dump_002dfunctions-_0028_0029) | [Miscellaneous Commands](#Miscellaneous-Commands) |
+|  | [`dump-macros ()`](#index-dump_002dmacros-_0028_0029) | [Miscellaneous Commands](#Miscellaneous-Commands) |
+|  | [`dump-variables ()`](#index-dump_002dvariables-_0028_0029) | [Miscellaneous Commands](#Miscellaneous-Commands) |
+|  | [`dynamic-complete-history (M-TAB)`](#index-dynamic_002dcomplete_002dhistory-_0028M_002dTAB_0029) | [Commands For Completion](#Commands-For-Completion) |
+| E |  |  |
+|  | [`edit-and-execute-command (C-x C-e)`](#index-edit_002dand_002dexecute_002dcommand-_0028C_002dx-C_002de_0029) | [Miscellaneous Commands](#Miscellaneous-Commands) |
+|  | [`end-kbd-macro (C-x ))`](#index-end_002dkbd_002dmacro-_0028C_002dx-_0029_0029) | [Keyboard Macros](#Keyboard-Macros) |
+|  | [`end-of-file (usually C-d)`](#index-end_002dof_002dfile-_0028usually-C_002dd_0029) | [Commands For Text](#Commands-For-Text) |
+|  | [`end-of-history (M->)`](#index-end_002dof_002dhistory-_0028M_002d_003e_0029) | [Commands For History](#Commands-For-History) |
+|  | [`end-of-line (C-e)`](#index-end_002dof_002dline-_0028C_002de_0029) | [Commands For Moving](#Commands-For-Moving) |
+|  | [`exchange-point-and-mark (C-x C-x)`](#index-exchange_002dpoint_002dand_002dmark-_0028C_002dx-C_002dx_0029) | [Miscellaneous Commands](#Miscellaneous-Commands) |
+|  | [`execute-named-command (M-x)`](#index-execute_002dnamed_002dcommand-_0028M_002dx_0029) | [Miscellaneous Commands](#Miscellaneous-Commands) |
+|  | [`export-completions ()`](#index-export_002dcompletions-_0028_0029) | [Commands For Completion](#Commands-For-Completion) |
+| F |  |  |
+|  | [`fetch-history ()`](#index-fetch_002dhistory-_0028_0029) | [Commands For History](#Commands-For-History) |
+|  | [`forward-backward-delete-char ()`](#index-forward_002dbackward_002ddelete_002dchar-_0028_0029) | [Commands For Text](#Commands-For-Text) |
+|  | [`forward-char (C-f)`](#index-forward_002dchar-_0028C_002df_0029) | [Commands For Moving](#Commands-For-Moving) |
+|  | [`forward-search-history (C-s)`](#index-forward_002dsearch_002dhistory-_0028C_002ds_0029) | [Commands For History](#Commands-For-History) |
+|  | [`forward-word (M-f)`](#index-forward_002dword-_0028M_002df_0029) | [Commands For Moving](#Commands-For-Moving) |
+| G |  |  |
+|  | [`glob-complete-word (M-g)`](#index-glob_002dcomplete_002dword-_0028M_002dg_0029) | [Miscellaneous Commands](#Miscellaneous-Commands) |
+|  | [`glob-expand-word (C-x *)`](#index-glob_002dexpand_002dword-_0028C_002dx-_002a_0029) | [Miscellaneous Commands](#Miscellaneous-Commands) |
+|  | [`glob-list-expansions (C-x g)`](#index-glob_002dlist_002dexpansions-_0028C_002dx-g_0029) | [Miscellaneous Commands](#Miscellaneous-Commands) |
+| H |  |  |
+|  | [`history-and-alias-expand-line ()`](#index-history_002dand_002dalias_002dexpand_002dline-_0028_0029) | [Miscellaneous Commands](#Miscellaneous-Commands) |
+|  | [`history-expand-line (M-^)`](#index-history_002dexpand_002dline-_0028M_002d_005e_0029) | [Miscellaneous Commands](#Miscellaneous-Commands) |
+|  | [`history-search-backward ()`](#index-history_002dsearch_002dbackward-_0028_0029) | [Commands For History](#Commands-For-History) |
+|  | [`history-search-forward ()`](#index-history_002dsearch_002dforward-_0028_0029) | [Commands For History](#Commands-For-History) |
+|  | [`history-substring-search-backward ()`](#index-history_002dsubstring_002dsearch_002dbackward-_0028_0029) | [Commands For History](#Commands-For-History) |
+|  | [`history-substring-search-forward ()`](#index-history_002dsubstring_002dsearch_002dforward-_0028_0029) | [Commands For History](#Commands-For-History) |
+| I |  |  |
+|  | [`insert-comment (M-#)`](#index-insert_002dcomment-_0028M_002d_0023_0029) | [Miscellaneous Commands](#Miscellaneous-Commands) |
+|  | [`insert-completions (M-*)`](#index-insert_002dcompletions-_0028M_002d_002a_0029) | [Commands For Completion](#Commands-For-Completion) |
+|  | [`insert-last-argument (M-. or M-_)`](#index-insert_002dlast_002dargument-_0028M_002d_002e-or-M_002d_005f_0029) | [Miscellaneous Commands](#Miscellaneous-Commands) |
+| K |  |  |
+|  | [`kill-line (C-k)`](#index-kill_002dline-_0028C_002dk_0029) | [Commands For Killing](#Commands-For-Killing) |
+|  | [`kill-region ()`](#index-kill_002dregion-_0028_0029) | [Commands For Killing](#Commands-For-Killing) |
+|  | [`kill-whole-line ()`](#index-kill_002dwhole_002dline-_0028_0029) | [Commands For Killing](#Commands-For-Killing) |
+|  | [`kill-word (M-d)`](#index-kill_002dword-_0028M_002dd_0029) | [Commands For Killing](#Commands-For-Killing) |
+| M |  |  |
+|  | [`magic-space ()`](#index-magic_002dspace-_0028_0029) | [Miscellaneous Commands](#Miscellaneous-Commands) |
+|  | [`menu-complete ()`](#index-menu_002dcomplete-_0028_0029) | [Commands For Completion](#Commands-For-Completion) |
+|  | [`menu-complete-backward ()`](#index-menu_002dcomplete_002dbackward-_0028_0029) | [Commands For Completion](#Commands-For-Completion) |
+| N |  |  |
+|  | [`next-history (C-n)`](#index-next_002dhistory-_0028C_002dn_0029) | [Commands For History](#Commands-For-History) |
+|  | [`next-screen-line ()`](#index-next_002dscreen_002dline-_0028_0029) | [Commands For Moving](#Commands-For-Moving) |
+|  | [`non-incremental-forward-search-history (M-n)`](#index-non_002dincremental_002dforward_002dsearch_002dhistory-_0028M_002dn_0029) | [Commands For History](#Commands-For-History) |
+|  | [`non-incremental-reverse-search-history (M-p)`](#index-non_002dincremental_002dreverse_002dsearch_002dhistory-_0028M_002dp_0029) | [Commands For History](#Commands-For-History) |
+| O |  |  |
+|  | [`operate-and-get-next (C-o)`](#index-operate_002dand_002dget_002dnext-_0028C_002do_0029) | [Commands For History](#Commands-For-History) |
+|  | [`overwrite-mode ()`](#index-overwrite_002dmode-_0028_0029) | [Commands For Text](#Commands-For-Text) |
+| P |  |  |
+|  | [`possible-command-completions (C-x !)`](#index-possible_002dcommand_002dcompletions-_0028C_002dx-_0021_0029) | [Commands For Completion](#Commands-For-Completion) |
+|  | [`possible-completions (M-?)`](#index-possible_002dcompletions-_0028M_002d_003f_0029) | [Commands For Completion](#Commands-For-Completion) |
+|  | [`possible-filename-completions (C-x /)`](#index-possible_002dfilename_002dcompletions-_0028C_002dx-_002f_0029) | [Commands For Completion](#Commands-For-Completion) |
+|  | [`possible-hostname-completions (C-x @)`](#index-possible_002dhostname_002dcompletions-_0028C_002dx-_0040_0029) | [Commands For Completion](#Commands-For-Completion) |
+|  | [`possible-username-completions (C-x ~)`](#index-possible_002dusername_002dcompletions-_0028C_002dx-_007e_0029) | [Commands For Completion](#Commands-For-Completion) |
+|  | [`possible-variable-completions (C-x $)`](#index-possible_002dvariable_002dcompletions-_0028C_002dx-_0024_0029) | [Commands For Completion](#Commands-For-Completion) |
+|  | [`prefix-meta (ESC)`](#index-prefix_002dmeta-_0028ESC_0029) | [Miscellaneous Commands](#Miscellaneous-Commands) |
+|  | [`previous-history (C-p)`](#index-previous_002dhistory-_0028C_002dp_0029) | [Commands For History](#Commands-For-History) |
+|  | [`previous-screen-line ()`](#index-previous_002dscreen_002dline-_0028_0029) | [Commands For Moving](#Commands-For-Moving) |
+|  | [`print-last-kbd-macro ()`](#index-print_002dlast_002dkbd_002dmacro-_0028_0029) | [Keyboard Macros](#Keyboard-Macros) |
+| Q |  |  |
+|  | [`quoted-insert (C-q or C-v)`](#index-quoted_002dinsert-_0028C_002dq-or-C_002dv_0029) | [Commands For Text](#Commands-For-Text) |
+| R |  |  |
+|  | [`re-read-init-file (C-x C-r)`](#index-re_002dread_002dinit_002dfile-_0028C_002dx-C_002dr_0029) | [Miscellaneous Commands](#Miscellaneous-Commands) |
+|  | [`redraw-current-line ()`](#index-redraw_002dcurrent_002dline-_0028_0029) | [Commands For Moving](#Commands-For-Moving) |
+|  | [`reverse-search-history (C-r)`](#index-reverse_002dsearch_002dhistory-_0028C_002dr_0029) | [Commands For History](#Commands-For-History) |
+|  | [`revert-line (M-r)`](#index-revert_002dline-_0028M_002dr_0029) | [Miscellaneous Commands](#Miscellaneous-Commands) |
+| S |  |  |
+|  | [`self-insert (a, b, A, 1, !, …)`](#index-self_002dinsert-_0028a_002c-b_002c-A_002c-1_002c-_0021_002c-_002e_002e_002e_0029) | [Commands For Text](#Commands-For-Text) |
+|  | [`set-mark (C-@)`](#index-set_002dmark-_0028C_002d_0040_0029) | [Miscellaneous Commands](#Miscellaneous-Commands) |
+|  | [`shell-backward-kill-word ()`](#index-shell_002dbackward_002dkill_002dword-_0028_0029) | [Commands For Killing](#Commands-For-Killing) |
+|  | [`shell-backward-word (M-C-b)`](#index-shell_002dbackward_002dword-_0028M_002dC_002db_0029) | [Commands For Moving](#Commands-For-Moving) |
+|  | [`shell-expand-line (M-C-e)`](#index-shell_002dexpand_002dline-_0028M_002dC_002de_0029) | [Miscellaneous Commands](#Miscellaneous-Commands) |
+|  | [`shell-forward-word (M-C-f)`](#index-shell_002dforward_002dword-_0028M_002dC_002df_0029) | [Commands For Moving](#Commands-For-Moving) |
+|  | [`shell-kill-word (M-C-d)`](#index-shell_002dkill_002dword-_0028M_002dC_002dd_0029) | [Commands For Killing](#Commands-For-Killing) |
+|  | [`shell-transpose-words (M-C-t)`](#index-shell_002dtranspose_002dwords-_0028M_002dC_002dt_0029) | [Commands For Text](#Commands-For-Text) |
+|  | [`skip-csi-sequence ()`](#index-skip_002dcsi_002dsequence-_0028_0029) | [Miscellaneous Commands](#Miscellaneous-Commands) |
+|  | [`spell-correct-word (C-x s)`](#index-spell_002dcorrect_002dword-_0028C_002dx-s_0029) | [Miscellaneous Commands](#Miscellaneous-Commands) |
+|  | [`start-kbd-macro (C-x ()`](#index-start_002dkbd_002dmacro-_0028C_002dx-_0028_0029) | [Keyboard Macros](#Keyboard-Macros) |
+| T |  |  |
+|  | [`tilde-expand (M-&)`](#index-tilde_002dexpand-_0028M_002d_0026_0029) | [Miscellaneous Commands](#Miscellaneous-Commands) |
+|  | [`transpose-chars (C-t)`](#index-transpose_002dchars-_0028C_002dt_0029) | [Commands For Text](#Commands-For-Text) |
+|  | [`transpose-words (M-t)`](#index-transpose_002dwords-_0028M_002dt_0029) | [Commands For Text](#Commands-For-Text) |
+| U |  |  |
+|  | [`undo (C-_ or C-x C-u)`](#index-undo-_0028C_002d_005f-or-C_002dx-C_002du_0029) | [Miscellaneous Commands](#Miscellaneous-Commands) |
+|  | [`universal-argument ()`](#index-universal_002dargument-_0028_0029) | [Numeric Arguments](#Numeric-Arguments) |
+|  | [`unix-filename-rubout ()`](#index-unix_002dfilename_002drubout-_0028_0029) | [Commands For Killing](#Commands-For-Killing) |
+|  | [`unix-line-discard (C-u)`](#index-unix_002dline_002ddiscard-_0028C_002du_0029) | [Commands For Killing](#Commands-For-Killing) |
+|  | [`unix-word-rubout (C-w)`](#index-unix_002dword_002drubout-_0028C_002dw_0029) | [Commands For Killing](#Commands-For-Killing) |
+|  | [`upcase-word (M-u)`](#index-upcase_002dword-_0028M_002du_0029) | [Commands For Text](#Commands-For-Text) |
+| Y |  |  |
+|  | [`yank (C-y)`](#index-yank-_0028C_002dy_0029) | [Commands For Killing](#Commands-For-Killing) |
+|  | [`yank-last-arg (M-. or M-_)`](#index-yank_002dlast_002darg-_0028M_002d_002e-or-M_002d_005f_0029) | [Commands For History](#Commands-For-History) |
+|  | [`yank-nth-arg (M-C-y)`](#index-yank_002dnth_002darg-_0028M_002dC_002dy_0029) | [Commands For History](#Commands-For-History) |
+|  | [`yank-pop (M-y)`](#index-yank_002dpop-_0028M_002dy_0029) | [Commands For Killing](#Commands-For-Killing) |
 
-| Jump to: | ABCDEFGHIKMNOPQRSTUY |
-|---|---|
-
-| Jump to: | ABCDEFHIJKLMNOPQRSTUVWY |
+| Jump to: | [**A**](#Function-Index_fn_letter-A) [**B**](#Function-Index_fn_letter-B) [**C**](#Function-Index_fn_letter-C) [**D**](#Function-Index_fn_letter-D) [**E**](#Function-Index_fn_letter-E) [**F**](#Function-Index_fn_letter-F) [**G**](#Function-Index_fn_letter-G) [**H**](#Function-Index_fn_letter-H) [**I**](#Function-Index_fn_letter-I) [**K**](#Function-Index_fn_letter-K) [**M**](#Function-Index_fn_letter-M) [**N**](#Function-Index_fn_letter-N) [**O**](#Function-Index_fn_letter-O) [**P**](#Function-Index_fn_letter-P) [**Q**](#Function-Index_fn_letter-Q) [**R**](#Function-Index_fn_letter-R) [**S**](#Function-Index_fn_letter-S) [**T**](#Function-Index_fn_letter-T) [**U**](#Function-Index_fn_letter-U) [**Y**](#Function-Index_fn_letter-Y) |
 |---|---|
 
-| Index Entry | Section |
+| Jump to: | [**A**](#Concept-Index_cp_letter-A) [**B**](#Concept-Index_cp_letter-B) [**C**](#Concept-Index_cp_letter-C) [**D**](#Concept-Index_cp_letter-D) [**E**](#Concept-Index_cp_letter-E) [**F**](#Concept-Index_cp_letter-F) [**H**](#Concept-Index_cp_letter-H) [**I**](#Concept-Index_cp_letter-I) [**J**](#Concept-Index_cp_letter-J) [**K**](#Concept-Index_cp_letter-K) [**L**](#Concept-Index_cp_letter-L) [**M**](#Concept-Index_cp_letter-M) [**N**](#Concept-Index_cp_letter-N) [**O**](#Concept-Index_cp_letter-O) [**P**](#Concept-Index_cp_letter-P) [**Q**](#Concept-Index_cp_letter-Q) [**R**](#Concept-Index_cp_letter-R) [**S**](#Concept-Index_cp_letter-S) [**T**](#Concept-Index_cp_letter-T) [**U**](#Concept-Index_cp_letter-U) [**V**](#Concept-Index_cp_letter-V) [**W**](#Concept-Index_cp_letter-W) [**Y**](#Concept-Index_cp_letter-Y) |
 |---|---|
-| A |  |
-| [alias expansion](#index-alias-expansion) | [Aliases](#Aliases) |
-| [arithmetic evaluation](#index-arithmetic-evaluation) | [Shell Arithmetic](#Shell-Arithmetic) |
-| [arithmetic expansion](#index-arithmetic-expansion) | [Arithmetic Expansion](#Arithmetic-Expansion) |
-| [arithmetic operators](#index-arithmetic-operators) | [Shell Arithmetic](#Shell-Arithmetic) |
-| [arithmetic, shell](#index-arithmetic_002c-shell) | [Shell Arithmetic](#Shell-Arithmetic) |
-| [arrays](#index-arrays) | [Arrays](#Arrays) |
-| B |  |
-| [background](#index-background) | [Job Control Basics](#Job-Control-Basics) |
-| [Bash configuration](#index-Bash-configuration) | [Basic Installation](#Basic-Installation) |
-| [Bash installation](#index-Bash-installation) | [Basic Installation](#Basic-Installation) |
-| [binary arithmetic operators](#index-binary-arithmetic-operators) | [Shell Arithmetic](#Shell-Arithmetic) |
-| [bitwise arithmetic operators](#index-bitwise-arithmetic-operators) | [Shell Arithmetic](#Shell-Arithmetic) |
-| [Bourne shell](#index-Bourne-shell) | [Basic Shell Features](#Basic-Shell-Features) |
-| [brace expansion](#index-brace-expansion) | [Brace Expansion](#Brace-Expansion) |
-| [builtin](#index-builtin-1) | [Definitions](#Definitions) |
-| C |  |
-| [command editing](#index-command-editing) | [Readline Bare Essentials](#Readline-Bare-Essentials) |
-| [command execution](#index-command-execution) | [Command Search and Execution](#Command-Search-and-Execution) |
-| [command expansion](#index-command-expansion) | [Simple Command Expansion](#Simple-Command-Expansion) |
-| [command history](#index-command-history) | [Bash History Facilities](#Bash-History-Facilities) |
-| [command search](#index-command-search) | [Command Search and Execution](#Command-Search-and-Execution) |
-| [command substitution](#index-command-substitution) | [Command Substitution](#Command-Substitution) |
-| [command timing](#index-command-timing) | [Pipelines](#Pipelines) |
-| [commands, compound](#index-commands_002c-compound) | [Compound Commands](#Compound-Commands) |
-| [commands, conditional](#index-commands_002c-conditional) | [Conditional Constructs](#Conditional-Constructs) |
-| [commands, grouping](#index-commands_002c-grouping) | [Command Grouping](#Command-Grouping) |
-| [commands, lists](#index-commands_002c-lists) | [Lists](#Lists) |
-| [commands, looping](#index-commands_002c-looping) | [Looping Constructs](#Looping-Constructs) |
-| [commands, pipelines](#index-commands_002c-pipelines) | [Pipelines](#Pipelines) |
-| [commands, shell](#index-commands_002c-shell) | [Shell Commands](#Shell-Commands) |
-| [commands, simple](#index-commands_002c-simple) | [Simple Commands](#Simple-Commands) |
-| [comments, shell](#index-comments_002c-shell) | [Comments](#Comments) |
-| [Compatibility Level](#index-Compatibility-Level) | [Shell Compatibility Mode](#Shell-Compatibility-Mode) |
-| [Compatibility Mode](#index-Compatibility-Mode) | [Shell Compatibility Mode](#Shell-Compatibility-Mode) |
-| [completion builtins](#index-completion-builtins) | [Programmable Completion Builtins](#Programmable-Completion-Builtins) |
-| [conditional arithmetic operator](#index-conditional-arithmetic-operator) | [Shell Arithmetic](#Shell-Arithmetic) |
-| [configuration](#index-configuration) | [Basic Installation](#Basic-Installation) |
-| [control operator](#index-control-operator) | [Definitions](#Definitions) |
-| [coprocess](#index-coprocess) | [Coprocesses](#Coprocesses) |
-| D |  |
-| [directory stack](#index-directory-stack) | [The Directory Stack](#The-Directory-Stack) |
-| [dollar-single quote quoting](#index-dollar_002dsingle-quote-quoting) | [ANSI-C Quoting](#ANSI_002dC-Quoting) |
-| E |  |
-| [editing command lines](#index-editing-command-lines) | [Readline Bare Essentials](#Readline-Bare-Essentials) |
-| [environment](#index-environment) | [Environment](#Environment) |
-| [evaluation, arithmetic](#index-evaluation_002c-arithmetic) | [Shell Arithmetic](#Shell-Arithmetic) |
-| [event designators](#index-event-designators) | [Event Designators](#Event-Designators) |
-| [execution environment](#index-execution-environment) | [Command Execution Environment](#Command-Execution-Environment) |
-| [exit status](#index-exit-status) | [Definitions](#Definitions) |
-| [exit status](#index-exit-status-1) | [Exit Status](#Exit-Status) |
-| [expansion](#index-expansion) | [Shell Expansions](#Shell-Expansions) |
-| [expansion, arithmetic](#index-expansion_002c-arithmetic) | [Arithmetic Expansion](#Arithmetic-Expansion) |
-| [expansion, brace](#index-expansion_002c-brace) | [Brace Expansion](#Brace-Expansion) |
-| [expansion, filename](#index-expansion_002c-filename) | [Filename Expansion](#Filename-Expansion) |
-| [expansion, parameter](#index-expansion_002c-parameter) | [Shell Parameter Expansion](#Shell-Parameter-Expansion) |
-| [expansion, pathname](#index-expansion_002c-pathname) | [Filename Expansion](#Filename-Expansion) |
-| [expansion, tilde](#index-expansion_002c-tilde) | [Tilde Expansion](#Tilde-Expansion) |
-| [expressions, arithmetic](#index-expressions_002c-arithmetic) | [Shell Arithmetic](#Shell-Arithmetic) |
-| [expressions, conditional](#index-expressions_002c-conditional) | [Bash Conditional Expressions](#Bash-Conditional-Expressions) |
-| F |  |
-| [field](#index-field) | [Definitions](#Definitions) |
-| [filename](#index-filename) | [Definitions](#Definitions) |
-| [filename expansion](#index-filename-expansion) | [Filename Expansion](#Filename-Expansion) |
-| [foreground](#index-foreground) | [Job Control Basics](#Job-Control-Basics) |
-| [functions, shell](#index-functions_002c-shell) | [Shell Functions](#Shell-Functions) |
-| H |  |
-| [history builtins](#index-history-builtins) | [Bash History Builtins](#Bash-History-Builtins) |
-| [history events](#index-history-events) | [Event Designators](#Event-Designators) |
-| [history expansion](#index-history-expansion) | [History Interaction](#History-Interaction) |
-| [history list](#index-history-list) | [Bash History Facilities](#Bash-History-Facilities) |
-| [History, how to use](#index-History_002c-how-to-use) | [A Programmable Completion Example](#A-Programmable-Completion-Example) |
-| I |  |
-| [identifier](#index-identifier) | [Definitions](#Definitions) |
-| [initialization file, readline](#index-initialization-file_002c-readline) | [Readline Init File](#Readline-Init-File) |
-| [installation](#index-installation) | [Basic Installation](#Basic-Installation) |
-| [interaction, readline](#index-interaction_002c-readline) | [Readline Interaction](#Readline-Interaction) |
-| [interactive shell](#index-interactive-shell) | [Invoking Bash](#Invoking-Bash) |
-| [interactive shell](#index-interactive-shell-1) | [Interactive Shells](#Interactive-Shells) |
-| [internationalization](#index-internationalization) | [Locale Translation](#Locale-Translation) |
-| [internationalized scripts](#index-internationalized-scripts) | [Creating Internationalized Scripts](#Creating-Internationalized-Scripts) |
-| J |  |
-| [job](#index-job) | [Definitions](#Definitions) |
-| [job control](#index-job-control) | [Definitions](#Definitions) |
-| [job control](#index-job-control-1) | [Job Control Basics](#Job-Control-Basics) |
-| K |  |
-| [kill ring](#index-kill-ring) | [Readline Killing Commands](#Readline-Killing-Commands) |
-| [killing text](#index-killing-text) | [Readline Killing Commands](#Readline-Killing-Commands) |
-| L |  |
-| [localization](#index-localization) | [Locale Translation](#Locale-Translation) |
-| [login shell](#index-login-shell) | [Invoking Bash](#Invoking-Bash) |
-| M |  |
-| [matching, pattern](#index-matching_002c-pattern) | [Pattern Matching](#Pattern-Matching) |
-| [metacharacter](#index-metacharacter) | [Definitions](#Definitions) |
-| N |  |
-| [name](#index-name) | [Definitions](#Definitions) |
-| [native languages](#index-native-languages) | [Locale Translation](#Locale-Translation) |
-| [notation, readline](#index-notation_002c-readline) | [Readline Bare Essentials](#Readline-Bare-Essentials) |
-| O |  |
-| [operator, shell](#index-operator_002c-shell) | [Definitions](#Definitions) |
-| P |  |
-| [parameter expansion](#index-parameter-expansion) | [Shell Parameter Expansion](#Shell-Parameter-Expansion) |
-| [parameters](#index-parameters) | [Shell Parameters](#Shell-Parameters) |
-| [parameters, positional](#index-parameters_002c-positional) | [Positional Parameters](#Positional-Parameters) |
-| [parameters, special](#index-parameters_002c-special) | [Special Parameters](#Special-Parameters) |
-| [pathname expansion](#index-pathname-expansion) | [Filename Expansion](#Filename-Expansion) |
-| [pattern matching](#index-pattern-matching) | [Pattern Matching](#Pattern-Matching) |
-| [pipeline](#index-pipeline) | [Pipelines](#Pipelines) |
-| [POSIX](#index-POSIX) | [Definitions](#Definitions) |
-| [POSIX description](#index-POSIX-description) | [Bash POSIX Mode](#Bash-POSIX-Mode) |
-| [POSIX Mode](#index-POSIX-Mode) | [Bash POSIX Mode](#Bash-POSIX-Mode) |
-| [process group](#index-process-group) | [Definitions](#Definitions) |
-| [process group ID](#index-process-group-ID) | [Definitions](#Definitions) |
-| [process substitution](#index-process-substitution) | [Process Substitution](#Process-Substitution) |
-| [programmable completion](#index-programmable-completion) | [Programmable Completion](#Programmable-Completion) |
-| [prompting](#index-prompting) | [Controlling the Prompt](#Controlling-the-Prompt) |
-| Q |  |
-| [quoting](#index-quoting) | [Quoting](#Quoting) |
-| [quoting, ANSI](#index-quoting_002c-ANSI) | [ANSI-C Quoting](#ANSI_002dC-Quoting) |
-| R |  |
-| [Readline, how to use](#index-Readline_002c-how-to-use) | [Job Control Variables](#Job-Control-Variables) |
-| [redirection](#index-redirection) | [Redirections](#Redirections) |
-| [reserved word](#index-reserved-word) | [Definitions](#Definitions) |
-| [reserved words](#index-reserved-words) | [Reserved Words](#Reserved-Words) |
-| [restricted shell](#index-restricted-shell) | [The Restricted Shell](#The-Restricted-Shell) |
-| [return status](#index-return-status) | [Definitions](#Definitions) |
-| S |  |
-| [shell arithmetic](#index-shell-arithmetic) | [Shell Arithmetic](#Shell-Arithmetic) |
-| [shell function](#index-shell-function) | [Shell Functions](#Shell-Functions) |
-| [shell script](#index-shell-script) | [Shell Scripts](#Shell-Scripts) |
-| [shell variable](#index-shell-variable) | [Shell Parameters](#Shell-Parameters) |
-| [shell, interactive](#index-shell_002c-interactive) | [Interactive Shells](#Interactive-Shells) |
-| [signal](#index-signal) | [Definitions](#Definitions) |
-| [signal handling](#index-signal-handling) | [Signals](#Signals) |
-| [special builtin](#index-special-builtin) | [Definitions](#Definitions) |
-| [special builtin](#index-special-builtin-1) | [Special Builtins](#Special-Builtins) |
-| [startup files](#index-startup-files) | [Bash Startup Files](#Bash-Startup-Files) |
-| [string translations](#index-string-translations) | [Creating Internationalized Scripts](#Creating-Internationalized-Scripts) |
-| [suspending jobs](#index-suspending-jobs) | [Job Control Basics](#Job-Control-Basics) |
-| T |  |
-| [tilde expansion](#index-tilde-expansion) | [Tilde Expansion](#Tilde-Expansion) |
-| [token](#index-token) | [Definitions](#Definitions) |
-| [translation, native languages](#index-translation_002c-native-languages) | [Locale Translation](#Locale-Translation) |
-| U |  |
-| [unary arithmetic operators](#index-unary-arithmetic-operators) | [Shell Arithmetic](#Shell-Arithmetic) |
-| V |  |
-| [variable, shell](#index-variable_002c-shell) | [Shell Parameters](#Shell-Parameters) |
-| [variables, readline](#index-variables_002c-readline) | [Readline Init File Syntax](#Readline-Init-File-Syntax) |
-| W |  |
-| [word](#index-word) | [Definitions](#Definitions) |
-| [word splitting](#index-word-splitting) | [Word Splitting](#Word-Splitting) |
-| Y |  |
-| [yanking text](#index-yanking-text) | [Readline Killing Commands](#Readline-Killing-Commands) |
 
-| Jump to: | ABCDEFHIJKLMNOPQRSTUVWY |
-|---|---|
+|  | Index Entry | Section |
+|---|---|---|
+| A |  |  |
+|  | [alias expansion](#index-alias-expansion) | [Aliases](#Aliases) |
+|  | [arithmetic evaluation](#index-arithmetic-evaluation) | [Shell Arithmetic](#Shell-Arithmetic) |
+|  | [arithmetic expansion](#index-arithmetic-expansion) | [Arithmetic Expansion](#Arithmetic-Expansion) |
+|  | [arithmetic operators](#index-arithmetic-operators) | [Shell Arithmetic](#Shell-Arithmetic) |
+|  | [arithmetic, shell](#index-arithmetic_002c-shell) | [Shell Arithmetic](#Shell-Arithmetic) |
+|  | [arrays](#index-arrays) | [Arrays](#Arrays) |
+| B |  |  |
+|  | [background](#index-background) | [Job Control Basics](#Job-Control-Basics) |
+|  | [Bash configuration](#index-Bash-configuration) | [Basic Installation](#Basic-Installation) |
+|  | [Bash installation](#index-Bash-installation) | [Basic Installation](#Basic-Installation) |
+|  | [binary arithmetic operators](#index-binary-arithmetic-operators) | [Shell Arithmetic](#Shell-Arithmetic) |
+|  | [bitwise arithmetic operators](#index-bitwise-arithmetic-operators) | [Shell Arithmetic](#Shell-Arithmetic) |
+|  | [Bourne shell](#index-Bourne-shell) | [Basic Shell Features](#Basic-Shell-Features) |
+|  | [brace expansion](#index-brace-expansion) | [Brace Expansion](#Brace-Expansion) |
+|  | [builtin](#index-builtin-1) | [Definitions](#Definitions) |
+| C |  |  |
+|  | [command editing](#index-command-editing) | [Readline Bare Essentials](#Readline-Bare-Essentials) |
+|  | [command execution](#index-command-execution) | [Command Search and Execution](#Command-Search-and-Execution) |
+|  | [command expansion](#index-command-expansion) | [Simple Command Expansion](#Simple-Command-Expansion) |
+|  | [command history](#index-command-history) | [Bash History Facilities](#Bash-History-Facilities) |
+|  | [command search](#index-command-search) | [Command Search and Execution](#Command-Search-and-Execution) |
+|  | [command substitution](#index-command-substitution) | [Command Substitution](#Command-Substitution) |
+|  | [command timing](#index-command-timing) | [Pipelines](#Pipelines) |
+|  | [commands, compound](#index-commands_002c-compound) | [Compound Commands](#Compound-Commands) |
+|  | [commands, conditional](#index-commands_002c-conditional) | [Conditional Constructs](#Conditional-Constructs) |
+|  | [commands, grouping](#index-commands_002c-grouping) | [Command Grouping](#Command-Grouping) |
+|  | [commands, lists](#index-commands_002c-lists) | [Lists](#Lists) |
+|  | [commands, looping](#index-commands_002c-looping) | [Looping Constructs](#Looping-Constructs) |
+|  | [commands, pipelines](#index-commands_002c-pipelines) | [Pipelines](#Pipelines) |
+|  | [commands, shell](#index-commands_002c-shell) | [Shell Commands](#Shell-Commands) |
+|  | [commands, simple](#index-commands_002c-simple) | [Simple Commands](#Simple-Commands) |
+|  | [comments, shell](#index-comments_002c-shell) | [Comments](#Comments) |
+|  | [Compatibility Level](#index-Compatibility-Level) | [Shell Compatibility Mode](#Shell-Compatibility-Mode) |
+|  | [Compatibility Mode](#index-Compatibility-Mode) | [Shell Compatibility Mode](#Shell-Compatibility-Mode) |
+|  | [completion builtins](#index-completion-builtins) | [Programmable Completion Builtins](#Programmable-Completion-Builtins) |
+|  | [conditional arithmetic operator](#index-conditional-arithmetic-operator) | [Shell Arithmetic](#Shell-Arithmetic) |
+|  | [configuration](#index-configuration) | [Basic Installation](#Basic-Installation) |
+|  | [control operator](#index-control-operator) | [Definitions](#Definitions) |
+|  | [coprocess](#index-coprocess) | [Coprocesses](#Coprocesses) |
+| D |  |  |
+|  | [directory stack](#index-directory-stack) | [The Directory Stack](#The-Directory-Stack) |
+|  | [dollar-single quote quoting](#index-dollar_002dsingle-quote-quoting) | [ANSI-C Quoting](#ANSI_002dC-Quoting) |
+| E |  |  |
+|  | [editing command lines](#index-editing-command-lines) | [Readline Bare Essentials](#Readline-Bare-Essentials) |
+|  | [environment](#index-environment) | [Environment](#Environment) |
+|  | [evaluation, arithmetic](#index-evaluation_002c-arithmetic) | [Shell Arithmetic](#Shell-Arithmetic) |
+|  | [event designators](#index-event-designators) | [Event Designators](#Event-Designators) |
+|  | [execution environment](#index-execution-environment) | [Command Execution Environment](#Command-Execution-Environment) |
+|  | [exit status](#index-exit-status) | [Definitions](#Definitions) |
+|  | [exit status](#index-exit-status-1) | [Exit Status](#Exit-Status) |
+|  | [expansion](#index-expansion) | [Shell Expansions](#Shell-Expansions) |
+|  | [expansion, arithmetic](#index-expansion_002c-arithmetic) | [Arithmetic Expansion](#Arithmetic-Expansion) |
+|  | [expansion, brace](#index-expansion_002c-brace) | [Brace Expansion](#Brace-Expansion) |
+|  | [expansion, filename](#index-expansion_002c-filename) | [Filename Expansion](#Filename-Expansion) |
+|  | [expansion, parameter](#index-expansion_002c-parameter) | [Shell Parameter Expansion](#Shell-Parameter-Expansion) |
+|  | [expansion, pathname](#index-expansion_002c-pathname) | [Filename Expansion](#Filename-Expansion) |
+|  | [expansion, tilde](#index-expansion_002c-tilde) | [Tilde Expansion](#Tilde-Expansion) |
+|  | [expressions, arithmetic](#index-expressions_002c-arithmetic) | [Shell Arithmetic](#Shell-Arithmetic) |
+|  | [expressions, conditional](#index-expressions_002c-conditional) | [Bash Conditional Expressions](#Bash-Conditional-Expressions) |
+| F |  |  |
+|  | [field](#index-field) | [Definitions](#Definitions) |
+|  | [filename](#index-filename) | [Definitions](#Definitions) |
+|  | [filename expansion](#index-filename-expansion) | [Filename Expansion](#Filename-Expansion) |
+|  | [foreground](#index-foreground) | [Job Control Basics](#Job-Control-Basics) |
+|  | [functions, shell](#index-functions_002c-shell) | [Shell Functions](#Shell-Functions) |
+| H |  |  |
+|  | [history builtins](#index-history-builtins) | [Bash History Builtins](#Bash-History-Builtins) |
+|  | [history events](#index-history-events) | [Event Designators](#Event-Designators) |
+|  | [history expansion](#index-history-expansion) | [History Interaction](#History-Interaction) |
+|  | [history list](#index-history-list) | [Bash History Facilities](#Bash-History-Facilities) |
+|  | [History, how to use](#index-History_002c-how-to-use) | [A Programmable Completion Example](#A-Programmable-Completion-Example) |
+| I |  |  |
+|  | [identifier](#index-identifier) | [Definitions](#Definitions) |
+|  | [initialization file, readline](#index-initialization-file_002c-readline) | [Readline Init File](#Readline-Init-File) |
+|  | [installation](#index-installation) | [Basic Installation](#Basic-Installation) |
+|  | [interaction, readline](#index-interaction_002c-readline) | [Readline Interaction](#Readline-Interaction) |
+|  | [interactive shell](#index-interactive-shell) | [Invoking Bash](#Invoking-Bash) |
+|  | [interactive shell](#index-interactive-shell-1) | [Interactive Shells](#Interactive-Shells) |
+|  | [internationalization](#index-internationalization) | [Locale Translation](#Locale-Translation) |
+|  | [internationalized scripts](#index-internationalized-scripts) | [Creating Internationalized Scripts](#Creating-Internationalized-Scripts) |
+| J |  |  |
+|  | [job](#index-job) | [Definitions](#Definitions) |
+|  | [job control](#index-job-control) | [Definitions](#Definitions) |
+|  | [job control](#index-job-control-1) | [Job Control Basics](#Job-Control-Basics) |
+| K |  |  |
+|  | [kill ring](#index-kill-ring) | [Readline Killing Commands](#Readline-Killing-Commands) |
+|  | [killing text](#index-killing-text) | [Readline Killing Commands](#Readline-Killing-Commands) |
+| L |  |  |
+|  | [localization](#index-localization) | [Locale Translation](#Locale-Translation) |
+|  | [login shell](#index-login-shell) | [Invoking Bash](#Invoking-Bash) |
+| M |  |  |
+|  | [matching, pattern](#index-matching_002c-pattern) | [Pattern Matching](#Pattern-Matching) |
+|  | [metacharacter](#index-metacharacter) | [Definitions](#Definitions) |
+| N |  |  |
+|  | [name](#index-name) | [Definitions](#Definitions) |
+|  | [native languages](#index-native-languages) | [Locale Translation](#Locale-Translation) |
+|  | [notation, readline](#index-notation_002c-readline) | [Readline Bare Essentials](#Readline-Bare-Essentials) |
+| O |  |  |
+|  | [operator, shell](#index-operator_002c-shell) | [Definitions](#Definitions) |
+| P |  |  |
+|  | [parameter expansion](#index-parameter-expansion) | [Shell Parameter Expansion](#Shell-Parameter-Expansion) |
+|  | [parameters](#index-parameters) | [Shell Parameters](#Shell-Parameters) |
+|  | [parameters, positional](#index-parameters_002c-positional) | [Positional Parameters](#Positional-Parameters) |
+|  | [parameters, special](#index-parameters_002c-special) | [Special Parameters](#Special-Parameters) |
+|  | [pathname expansion](#index-pathname-expansion) | [Filename Expansion](#Filename-Expansion) |
+|  | [pattern matching](#index-pattern-matching) | [Pattern Matching](#Pattern-Matching) |
+|  | [pipeline](#index-pipeline) | [Pipelines](#Pipelines) |
+|  | [POSIX](#index-POSIX) | [Definitions](#Definitions) |
+|  | [POSIX description](#index-POSIX-description) | [Bash POSIX Mode](#Bash-POSIX-Mode) |
+|  | [POSIX Mode](#index-POSIX-Mode) | [Bash POSIX Mode](#Bash-POSIX-Mode) |
+|  | [process group](#index-process-group) | [Definitions](#Definitions) |
+|  | [process group ID](#index-process-group-ID) | [Definitions](#Definitions) |
+|  | [process substitution](#index-process-substitution) | [Process Substitution](#Process-Substitution) |
+|  | [programmable completion](#index-programmable-completion) | [Programmable Completion](#Programmable-Completion) |
+|  | [prompting](#index-prompting) | [Controlling the Prompt](#Controlling-the-Prompt) |
+| Q |  |  |
+|  | [quoting](#index-quoting) | [Quoting](#Quoting) |
+|  | [quoting, ANSI](#index-quoting_002c-ANSI) | [ANSI-C Quoting](#ANSI_002dC-Quoting) |
+| R |  |  |
+|  | [Readline, how to use](#index-Readline_002c-how-to-use) | [Job Control Variables](#Job-Control-Variables) |
+|  | [redirection](#index-redirection) | [Redirections](#Redirections) |
+|  | [reserved word](#index-reserved-word) | [Definitions](#Definitions) |
+|  | [reserved words](#index-reserved-words) | [Reserved Words](#Reserved-Words) |
+|  | [restricted shell](#index-restricted-shell) | [The Restricted Shell](#The-Restricted-Shell) |
+|  | [return status](#index-return-status) | [Definitions](#Definitions) |
+| S |  |  |
+|  | [shell arithmetic](#index-shell-arithmetic) | [Shell Arithmetic](#Shell-Arithmetic) |
+|  | [shell function](#index-shell-function) | [Shell Functions](#Shell-Functions) |
+|  | [shell script](#index-shell-script) | [Shell Scripts](#Shell-Scripts) |
+|  | [shell variable](#index-shell-variable) | [Shell Parameters](#Shell-Parameters) |
+|  | [shell, interactive](#index-shell_002c-interactive) | [Interactive Shells](#Interactive-Shells) |
+|  | [signal](#index-signal) | [Definitions](#Definitions) |
+|  | [signal handling](#index-signal-handling) | [Signals](#Signals) |
+|  | [special builtin](#index-special-builtin) | [Definitions](#Definitions) |
+|  | [special builtin](#index-special-builtin-1) | [Special Builtins](#Special-Builtins) |
+|  | [startup files](#index-startup-files) | [Bash Startup Files](#Bash-Startup-Files) |
+|  | [string translations](#index-string-translations) | [Creating Internationalized Scripts](#Creating-Internationalized-Scripts) |
+|  | [suspending jobs](#index-suspending-jobs) | [Job Control Basics](#Job-Control-Basics) |
+| T |  |  |
+|  | [tilde expansion](#index-tilde-expansion) | [Tilde Expansion](#Tilde-Expansion) |
+|  | [token](#index-token) | [Definitions](#Definitions) |
+|  | [translation, native languages](#index-translation_002c-native-languages) | [Locale Translation](#Locale-Translation) |
+| U |  |  |
+|  | [unary arithmetic operators](#index-unary-arithmetic-operators) | [Shell Arithmetic](#Shell-Arithmetic) |
+| V |  |  |
+|  | [variable, shell](#index-variable_002c-shell) | [Shell Parameters](#Shell-Parameters) |
+|  | [variables, readline](#index-variables_002c-readline) | [Readline Init File Syntax](#Readline-Init-File-Syntax) |
+| W |  |  |
+|  | [word](#index-word) | [Definitions](#Definitions) |
+|  | [word splitting](#index-word-splitting) | [Word Splitting](#Word-Splitting) |
+| Y |  |  |
+|  | [yanking text](#index-yanking-text) | [Readline Killing Commands](#Readline-Killing-Commands) |

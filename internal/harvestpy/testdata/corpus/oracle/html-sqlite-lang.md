@@ -1,7 +1,5 @@
 Small. Fast. Reliable. Choose any three.
 
-Choose any three.
-
 SQLite understands most of the standard SQL language. But it does [omit some features](omitted.html) while at the same time adding a few features of its own. This document attempts to describe precisely what parts of the SQL language SQLite does and does not support. A list of [SQL keywords](lang_keywords.html) is also provided. The SQL language syntax is described by [syntax diagrams](syntaxdiagrams.html).
 
 The following syntax documentation topics are available:

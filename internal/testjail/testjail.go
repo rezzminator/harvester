@@ -6,7 +6,12 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 )
+
+// HangLimit bounds a wait on work a test expects to succeed: a guard against a hang, never a speed
+// assertion, so a slow or loaded machine cannot reach it.
+const HangLimit = 2 * time.Minute
 
 func Run(m *testing.M) int {
 	root, err := os.MkdirTemp("", "harvester-test-")

@@ -40,7 +40,7 @@ func init() {
 
 func main() {
 	ctx := context.Background()
-	if len(os.Args) > 1 && (os.Args[1] == "mcp" || os.Args[1] == "serve" || os.Args[1] == "setup") {
+	if len(os.Args) > 1 && (os.Args[1] == "mcp" || os.Args[1] == "serve" || os.Args[1] == "setup" || os.Args[1] == "replace-daemon") {
 		var stop context.CancelFunc
 		ctx, stop = signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
 		defer stop()
@@ -129,6 +129,12 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 				return 1
 			}
 			return 0
+		case "replace-daemon":
+			if len(args) > 2 || (len(args) == 2 && args[1] != "--json") {
+				fmt.Fprintln(stderr, "usage: harvester replace-daemon [--json]")
+				return 2
+			}
+			return replaceDaemon(ctx, runtime, len(args) == 2, stdout, stderr)
 		case "stop":
 			if len(args) != 1 {
 				fmt.Fprintln(stderr, "usage: harvester stop")
@@ -173,6 +179,38 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 		}
 	}
 	return harvestcli.Harvest(args, stdout, stderr, runtime)
+}
+
+// replaceDaemon runs `harvester replace-daemon`: with asJSON the answer, a failure's {"error"} included,
+// is one JSON object on stdout.
+func replaceDaemon(ctx context.Context, runtime config.Runtime, asJSON bool, stdout, stderr io.Writer) int {
+	result, err := daemon.Replace(ctx, runtime)
+	if err != nil {
+		if asJSON {
+			_ = json.NewEncoder(stdout).Encode(map[string]any{"error": err.Error()})
+		}
+		fmt.Fprintln(stderr, "harvester replace-daemon:", err)
+		return 1
+	}
+	if result.Daemon != nil {
+		result.Daemon.ConfigDigest = ""
+	}
+	if asJSON {
+		if err := json.NewEncoder(stdout).Encode(result); err != nil {
+			fmt.Fprintln(stderr, "harvester replace-daemon:", err)
+			return 1
+		}
+		return 0
+	}
+	switch result.State {
+	case daemon.ReplaceAbsent:
+		fmt.Fprintln(stdout, "harvester daemon is not running; none started")
+	case daemon.ReplaceReplaced:
+		fmt.Fprintf(stdout, "harvester daemon %s replaced by %s pid=%d; its calls finish on it\n", result.PreviousVersion, result.Daemon.Version, result.Daemon.PID)
+	default:
+		fmt.Fprintf(stdout, "harvester daemon %s version=%s pid=%d\n", result.State, result.Daemon.Version, result.Daemon.PID)
+	}
+	return 0
 }
 
 func serveGateway(ctx context.Context, runtime config.Runtime, stdout, stderr io.Writer) int {

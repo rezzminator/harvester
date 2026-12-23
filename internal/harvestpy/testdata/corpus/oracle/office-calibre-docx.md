@@ -4,7 +4,7 @@ This document demonstrates the ability of the calibre DOCX Input plugin to conve
 
 There is support for images, tables, lists, footnotes, endnotes, links, dropcaps and various types of text and paragraph level formatting.
 
-To see the DOCX conversion in action, simply add this file to calibre using the **“Add Books”** button and then click “ **Convert”.** Set the output format in the top right corner of the conversion dialog to EPUB or AZW3 and click **“OK”** .
+To see the DOCX conversion in action, simply add this file to calibre using the **“Add Books”** button and then click “**Convert”.**  Set the output format in the top right corner of the conversion dialog to EPUB or AZW3 and click **“OK”**.
 
 ## Text Formatting
 
@@ -12,7 +12,7 @@ To see the DOCX conversion in action, simply add this file to calibre using the 
 
 Here, we demonstrate various types of inline text formatting and the use of embedded fonts.
 
-Here is some **bold,** *italic,* ***bold-italic,*** underlined and ~~struck out~~ text. Then, we have a super script and a sub script . Now we see some red, green and blue text. Some text with a yellow highlight. Some text in a box. Some text in inverse video.
+Here is some **bold,** *italic,* ***bold-italic,*** underlined and ~~struck out~~  text. Then, we have a superscript and a subscript. Now we see some red, green and blue text. Some text with a yellow highlight. Some text in a box. Some text in inverse video.
 
 A paragraph with styled text: subtle emphasis  followed by strong text and intense emphasis. This paragraph uses document wide styles for styling rather than inline text properties as demonstrated in the previous paragraph — calibre can handle both with equal ease.
 
@@ -64,8 +64,8 @@ Source: Fictitious data, for illustration purposes only
 
 Next, we have something a little more complex, a nested table, i.e. a table inside another table. Additionally, the inner table has some of its cells merged. The table is displayed horizontally centered.
 
-| One Three Two One Three Four   | To the left is a table inside a table, with some cells merged.   |
-|--------------------------------|------------------------------------------------------------------|
+| One Three Two Four   | To the left is a table inside a table, with some cells merged.   |
+|----------------------|------------------------------------------------------------------|
 
 We end with a fancy calendar, note how much of the original formatting is preserved. Note that this table will only display correctly on relatively wide screens. In general, very wide tables or tables whose cells have fixed width requirements don’t fare well in ebooks.
 
@@ -100,7 +100,7 @@ rop caps are used to emphasize the leading paragraph at the start of a section. 
 
 ### Links
 
-Two kinds of links are possible, those that refer to an external website and those that refer to locations inside the document itself. Both are supported by calibre. For example, here is a link pointing to the [calibre download page](http://calibre-ebook.com/download) . Then we have a link that points back to the section on paragraph level formatting in this document.
+Two kinds of links are possible, those that refer to an external website and those that refer to locations inside the document itself. Both are supported by calibre. For example, here is a link pointing to the [calibre download page](http://calibre-ebook.com/download). Then we have a link that points back to the section on paragraph level formatting in this document.
 
 ### Table of Contents
 
@@ -195,9 +195,10 @@ A Multi-level list with bullets:
 
 ### Continued Lists
 
-1. One
-2. Two
-3. We now resume our normal programming
-4. Four
+- i. One
+- ii. Two
 
 An interruption in our regularly scheduled listing, for this essential and very relevant public service announcement.
+
+- iii. We now resume our normal programming
+- iv. Four

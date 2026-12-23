@@ -7,9 +7,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/rezzminator/harvester/internal/harvest"
+	"github.com/rezzminator/harvester/internal/testjail"
 )
 
 // TestConverterFailureReachesTheCallerByName: the sidecar's own named failure
@@ -115,7 +115,7 @@ elif case == 'errors':
 	}
 	for _, name := range []string{"island", "metadata", "cited", "image", "errors"} {
 		t.Run(name, func(t *testing.T) {
-			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+			ctx, cancel := context.WithTimeout(context.Background(), testjail.HangLimit)
 			defer cancel()
 			output, err := exec.CommandContext(ctx, python, "-I", probe, converter, name).CombinedOutput()
 			if err != nil {

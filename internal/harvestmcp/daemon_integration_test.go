@@ -7,10 +7,10 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
-	"time"
 
 	"github.com/rezzminator/harvester/internal/deps"
 	"github.com/rezzminator/harvester/internal/harvestpy"
+	"github.com/rezzminator/harvester/internal/testjail"
 )
 
 type daemonConverterInput struct{ response *io.PipeWriter }
@@ -59,7 +59,7 @@ func TestDaemonLocalAndRemoteServicesShareOneWorkerUntilLastClose(t *testing.T) 
 	if local.runtime.Remote || !remote.service.runtime.Remote {
 		t.Fatal("local and remote service policies collapsed")
 	}
-	ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), testjail.HangLimit)
 	defer cancel()
 	first, err := local.worker.Convert(ctx, harvestpy.Request{Path: document, Kind: "html"})
 	if err != nil {

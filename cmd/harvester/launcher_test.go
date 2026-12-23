@@ -73,6 +73,20 @@ func TestLauncherVerifiesDownloadsAndPublishesStableBinary(t *testing.T) {
 			if target, err := os.Readlink(filepath.Join(install, "bin", "harvester")); err != nil || target != "0.1.0-dev.1/harvester" {
 				t.Fatalf("stable link=%q err=%v", target, err)
 			}
+			// A local build of this version runs as it is; an installer's verify
+			// puts the release's bytes back.
+			for _, step := range []struct{ verify, want string }{{"", "local version\n"}, {"1", "fixture version\n"}} {
+				if step.verify == "" {
+					if err := testjail.WriteExecutable(binary, []byte("#!/bin/sh\nprintf 'local %s\\n' \"$*\"\n"), 0700); err != nil {
+						t.Fatal(err)
+					}
+				}
+				command := exec.Command("sh", entry, "version")
+				command.Env = append(os.Environ(), "HARVESTER_HOME="+install, "HARVESTER_VERIFY_BINARY="+step.verify, "DOWNLOAD_FIXTURE="+download, "PATH="+bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+				if output, err := command.CombinedOutput(); err != nil || string(output) != step.want {
+					t.Fatalf("verify=%q: err=%v output=%s, want %s", step.verify, err, output, step.want)
+				}
+			}
 			if err := os.Remove(fakeCurl); err != nil {
 				t.Fatal(err)
 			}

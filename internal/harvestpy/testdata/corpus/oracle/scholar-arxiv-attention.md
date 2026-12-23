@@ -1,10 +1,10 @@
-_Converter gap: PDF page 1: 11 text-layer tokens missing from the layout, appended below_
+_Converter gap: PDF page 1: 13 text-layer tokens missing from the layout, appended below_
 
 _Converter gap: PDF page 4: conversion omitted 5 text-layer tokens_
 
 _Converter gap: PDF page 4: using the native text layer instead, Markdown layout was lost_
 
-_Converter gap: PDF page 5: conversion omitted 11 text-layer tokens_
+_Converter gap: PDF page 5: conversion omitted 8 text-layer tokens_
 
 _Converter gap: PDF page 5: using the native text layer instead, Markdown layout was lost_
 
@@ -24,18 +24,20 @@ _Converter gap: PDF page(s) 3, 4: images were not OCR-read, image-only text may 
 
 Provided proper attribution is provided, Google hereby grants permission to
 reproduce the tables and figures in this paper solely for use in journalistic or
+
 scholarly works.
 
 ## **Attention Is All You Need**
 
-**Ashish Vaswani** _[∗]_
+**Ashish Vaswani** <sup>_∗_</sup>
+
 Google Brain
 ```
 avaswani@google.com
 
 ```
 
-**Llion Jones** _[∗]_
+**Llion Jones** <sup>_∗_</sup>
 Google Research
 ```
  llion@google.com
@@ -43,7 +45,8 @@ Google Research
 ```
 
 
-**Noam Shazeer** _[∗]_
+**Noam Shazeer** <sup>_∗_</sup>
+
 Google Brain
 ```
 noam@google.com
@@ -51,7 +54,7 @@ noam@google.com
 ```
 
 
-**Aidan N. Gomez** _[∗†]_
+**Aidan N. Gomez** <sup>_∗†_</sup>
 University of Toronto
 ```
 aidan@cs.toronto.edu
@@ -59,7 +62,7 @@ aidan@cs.toronto.edu
 ```
 
 
-**Niki Parmar** _[∗]_
+**Niki Parmar** <sup>_∗_</sup>
 Google Research
 ```
 nikip@google.com
@@ -67,7 +70,7 @@ nikip@google.com
 ```
 
 
-**Jakob Uszkoreit** _[∗]_
+**Jakob Uszkoreit** <sup>_∗_</sup>
 Google Research
 ```
 usz@google.com
@@ -75,7 +78,8 @@ usz@google.com
 ```
 
 
-**Łukasz Kaiser** _[∗]_
+**Łukasz Kaiser** <sup>_∗_</sup>
+
 Google Brain
 ```
 lukaszkaiser@google.com
@@ -83,7 +87,7 @@ lukaszkaiser@google.com
 ```
 
 
-**Illia Polosukhin** _[∗‡]_
+**Illia Polosukhin** <sup>_∗‡_</sup>
 ```
              author.one@example.invalid
 
@@ -128,7 +132,7 @@ _‡_ Work performed while at Google Research.
 2023
 Aug
 2
-cs.CL
+[cs.CL]
 thearXiv:1706.03762v7
 
 **1** **Introduction**
@@ -362,10 +366,10 @@ size of convolutions and _r_ the size of the neighborhood in restricted self-att
 
 
 Layer Type Complexity per Layer Sequential Maximum Path Length
-Operations
-Self-Attention _O_ ( _n_ [2] _· d_ ) _O_ (1) _O_ (1)
-Recurrent _O_ ( _n · d_ [2] ) _O_ ( _n_ ) _O_ ( _n_ )
-Convolutional _O_ ( _k · n · d_ [2] ) _O_ (1) _O_ ( _logk_ ( _n_ ))
+<u>Operations</u>
+Self-Attention _O_ ( _n_ <sup>2</sup> _· d_ ) _O_ (1) _O_ (1)
+Recurrent _O_ ( _n · d_ <sup>2</sup> ) _O_ ( _n_ ) _O_ ( _n_ )
+Convolutional _O_ ( _k · n · d_ <sup>2</sup> ) _O_ (1) _O_ ( _logk_ ( _n_ ))
 Self-Attention (restricted) _O_ ( _r · n · d_ ) _O_ (1) _O_ ( _n/r_ )
 
 
@@ -383,9 +387,9 @@ learned and fixed [9].
 In this work, we use sine and cosine functions of different frequencies:
 
 
-_PE_ ( _pos,_ 2 _i_ ) = _sin_ ( _pos/_ 10000 [2] _[i/d]_ [model] )
+_PE_ ( _pos,_ 2 _i_ ) = _sin_ ( _pos/_ 10000 <sup>2</sup> <sup>_i/d_</sup> <sup>model</sup> )
 
-_PE_ ( _pos,_ 2 _i_ +1) = _cos_ ( _pos/_ 10000 [2] _[i/d]_ [model] )
+_PE_ ( _pos,_ 2 _i_ +1) = _cos_ ( _pos/_ 10000 <sup>2</sup> <sup>_i/d_</sup> <sup>model</sup> )
 
 
 where _pos_ is the position and _i_ is the dimension. That is, each dimension of the positional encoding
@@ -405,7 +409,8 @@ during training.
 
 
 In this section we compare various aspects of self-attention layers to the recurrent and convolutional layers commonly used for mapping one variable-length sequence of symbol representations
-( _x_ 1 _, ..., xn_ ) to another sequence of equal length ( _z_ 1 _, ..., zn_ ), with _xi, zi_ _∈_ R _[d]_, such as a hidden
+( _x_ 1 _, ..., xn_ ) to another sequence of equal length ( _z_ 1 _, ..., zn_ ), with _xi, zi_ _∈_ R <sup>_d_</sup>, such as a hidden
+
 layer in a typical sequence transduction encoder or decoder. Motivating our use of self-attention we
 consider three desiderata.
 
@@ -444,7 +449,7 @@ positions. Doing so requires a stack of _O_ ( _n/k_ ) convolutional layers in th
 or _O_ ( _logk_ ( _n_ )) in the case of dilated convolutions [18], increasing the length of the longest paths
 between any two positions in the network. Convolutional layers are generally more expensive than
 recurrent layers, by a factor of _k_ . Separable convolutions [6], however, decrease the complexity
-considerably, to _O_ ( _k · n · d_ + _n · d_ [2] ). Even with _k_ = _n_, however, the complexity of a separable
+considerably, to _O_ ( _k · n · d_ + _n · d_ <sup>2</sup> ). Even with _k_ = _n_, however, the complexity of a separable
 convolution is equal to the combination of a self-attention layer and a point-wise feed-forward layer,
 the approach we take in our model.
 
@@ -485,11 +490,11 @@ bottom line of table 3), step time was 1.0 seconds. The big models were trained 
 **5.3** **Optimizer**
 
 
-We used the Adam optimizer [20] with _β_ 1 = 0 _._ 9, _β_ 2 = 0 _._ 98 and _ϵ_ = 10 _[−]_ [9] . We varied the learning
+We used the Adam optimizer [20] with _β_ 1 = 0 _._ 9, _β_ 2 = 0 _._ 98 and _ϵ_ = 10 <sup>_−_</sup> <sup>9</sup> . We varied the learning
 rate over the course of training, according to the formula:
 
 
-_lrate_ = _d_ _[−]_ model [0] _[.]_ [5] _[·]_ [ min(] _[step]_ [_] _[num][−]_ [0] _[.]_ [5] _[, step]_ [_] _[num][ ·][ warmup]_ [_] _[steps][−]_ [1] _[.]_ [5][)] (3)
+_lrate_ = _d_ <sup>_−_</sup> model <sup>0</sup> <sup>_._</sup> <sup>5</sup> <sup>_·_</sup> <sup>min(</sup> <sup>_step_</sup> <sup>_</sup> <sup>_num−_</sup> <sup>0</sup> <sup>_._</sup> <sup>5</sup> <sup>_, step_</sup> <sup>_</sup> <sup>_num · warmup_</sup> <sup>_</sup> <sup>_steps−_</sup> <sup>1</sup> <sup>_._</sup> <sup>5)</sup> (3)
 
 
 This corresponds to increasing the learning rate linearly for the first _warmup_ _ _steps_ training steps,
@@ -508,29 +513,29 @@ We employ three types of regularization during training:
 Table 2: The Transformer achieves better BLEU scores than previous state-of-the-art models on the
 English-to-German and English-to-French newstest2014 tests at a fraction of the training cost.
 
-
-BLEU Training Cost (FLOPs)
 Model
 
-EN-DE EN-FR EN-DE EN-FR
+BLEU Training Cost (FLOPs)
+
+<u>EN-DE</u> <u>EN-FR</u> <u>EN-DE</u> <u>EN-FR</u>
 ByteNet [18] 23.75
-Deep-Att + PosUnk [39] 39.2 1 _._ 0 _·_ 10 [20]
+Deep-Att + PosUnk [39] 39.2 1 _._ 0 _·_ 10 <sup>20</sup>
 
-GNMT + RL [38] 24.6 39.92 2 _._ 3 _·_ 10 [19] 1 _._ 4 _·_ 10 [20]
+GNMT + RL [38] 24.6 39.92 2 _._ 3 _·_ 10 <sup>19</sup> 1 _._ 4 _·_ 10 <sup>20</sup>
 
-ConvS2S [9] 25.16 40.46 9 _._ 6 _·_ 10 [18] 1 _._ 5 _·_ 10 [20]
+ConvS2S [9] 25.16 40.46 9 _._ 6 _·_ 10 <sup>18</sup> 1 _._ 5 _·_ 10 <sup>20</sup>
 
-MoE [32] 26.03 40.56 2 _._ 0 _·_ 10 [19] 1 _._ 2 _·_ 10 [20]
+<u>MoE [32]</u> <u>26.03</u> <u>40.56</u> <u>2</u> _<u>.</u>_ <u>0</u> _<u>·</u>_ <u>10</u> <sup>19</sup> <u>1</u> _<u>.</u>_ <u>2</u> _<u>·</u>_ <u>10</u> <sup>20</sup>
 
-Deep-Att + PosUnk Ensemble [39] 40.4 8 _._ 0 _·_ 10 [20]
+Deep-Att + PosUnk Ensemble [39] 40.4 8 _._ 0 _·_ 10 <sup>20</sup>
 
-GNMT + RL Ensemble [38] 26.30 41.16 1 _._ 8 _·_ 10 [20] 1 _._ 1 _·_ 10 [21]
+GNMT + RL Ensemble [38] 26.30 41.16 1 _._ 8 _·_ 10 <sup>20</sup> 1 _._ 1 _·_ 10 <sup>21</sup>
 
-ConvS2S Ensemble [9] 26.36 **41.29** 7 _._ 7 _·_ 10 [19] 1 _._ 2 _·_ 10 [21]
+<u>ConvS2S Ensemble [9]</u> <u>26.36</u> **<u>41.29</u>** <u>7</u> _<u>.</u>_ <u>7</u> _<u>·</u>_ <u>10</u> <sup>19</sup> <u>1</u> _<u>.</u>_ <u>2</u> _<u>·</u>_ <u>10</u> <sup>21</sup>
 
-Transformer (base model) 27.3 38.1 **3** _**.**_ **3** _**·**_ **10** **[18]**
+Transformer (base model) 27.3 38.1 **3** **_._** **3** **_·_** **10** <sup>**18**</sup>
 
-Transformer (big) **28.4** **41.8** 2 _._ 3 _·_ 10 [19]
+Transformer (big) **28.4** **41.8** 2 _._ 3 _·_ 10 <sup>19</sup>
 
 
 **Residual Dropout** We apply dropout [33] to the output of each sub-layer, before it is added to the
@@ -573,7 +578,7 @@ inference to input length + 50, but terminate early when possible [38].
 Table 2 summarizes our results and compares our translation quality and training costs to other model
 architectures from the literature. We estimate the number of floating point operations used to train a
 model by multiplying the training time, the number of GPUs used, and an estimate of the sustained
-single-precision floating-point capacity of each GPU [5] .
+single-precision floating-point capacity of each GPU <sup>5</sup> .
 
 
 **6.2** **Model Variations**
@@ -699,81 +704,99 @@ comments, corrections and inspiration.
 
 
 [1] Jimmy Lei Ba, Jamie Ryan Kiros, and Geoffrey E Hinton. Layer normalization. _arXiv preprint_
+
 _[arXiv:1607.06450](http://arxiv.org/abs/1607.06450)_, 2016.
 
 
 [2] Dzmitry Bahdanau, Kyunghyun Cho, and Yoshua Bengio. Neural machine translation by jointly
+
 learning to align and translate. _CoRR_, abs/1409.0473, 2014.
 
 
 [3] Denny Britz, Anna Goldie, Minh-Thang Luong, and Quoc V. Le. Massive exploration of neural
+
 machine translation architectures. _CoRR_, abs/1703.03906, 2017.
 
 
 [4] Jianpeng Cheng, Li Dong, and Mirella Lapata. Long short-term memory-networks for machine
+
 reading. _[arXiv preprint arXiv:1601.06733](http://arxiv.org/abs/1601.06733)_, 2016.
 
 
 10
 
 [5] Kyunghyun Cho, Bart van Merrienboer, Caglar Gulcehre, Fethi Bougares, Holger Schwenk,
+
 and Yoshua Bengio. Learning phrase representations using rnn encoder-decoder for statistical
 machine translation. _CoRR_, abs/1406.1078, 2014.
 
 
 [6] Francois Chollet. Xception: Deep learning with depthwise separable convolutions. _arXiv_
+
 _[preprint arXiv:1610.02357](http://arxiv.org/abs/1610.02357)_, 2016.
 
 
 [7] Junyoung Chung, Çaglar Gülçehre, Kyunghyun Cho, and Yoshua Bengio. Empirical evaluation
+
 of gated recurrent neural networks on sequence modeling. _CoRR_, abs/1412.3555, 2014.
 
 
 [8] Chris Dyer, Adhiguna Kuncoro, Miguel Ballesteros, and Noah A. Smith. Recurrent neural
+
 network grammars. In _Proc. of NAACL_, 2016.
 
 
-[9] Jonas Gehring, Michael Auli, David Grangier, Denis Yarats, and Yann N. Dauphin. Convolutional sequence to sequence learning. _[arXiv preprint arXiv:1705.03122v2](http://arxiv.org/abs/1705.03122)_, 2017.
+[9] Jonas Gehring, Michael Auli, David Grangier, Denis Yarats, and Yann N. Dauphin. Convolu
+tional sequence to sequence learning. _[arXiv preprint arXiv:1705.03122v2](http://arxiv.org/abs/1705.03122)_, 2017.
 
 
 [10] Alex Graves. Generating sequences with recurrent neural networks. _arXiv_ _preprint_
 _[arXiv:1308.0850](http://arxiv.org/abs/1308.0850)_, 2013.
 
 
-[11] Kaiming He, Xiangyu Zhang, Shaoqing Ren, and Jian Sun. Deep residual learning for image recognition. In _Proceedings_ _of_ _the_ _IEEE_ _Conference_ _on_ _Computer_ _Vision_ _and_ _Pattern_
+[11] Kaiming He, Xiangyu Zhang, Shaoqing Ren, and Jian Sun. Deep residual learning for im
+age recognition. In _Proceedings_ _of_ _the_ _IEEE_ _Conference_ _on_ _Computer_ _Vision_ _and_ _Pattern_
 _Recognition_, pages 770–778, 2016.
 
 
 [12] Sepp Hochreiter, Yoshua Bengio, Paolo Frasconi, and Jürgen Schmidhuber. Gradient flow in
+
 recurrent nets: the difficulty of learning long-term dependencies, 2001.
 
 
 [13] Sepp Hochreiter and Jürgen Schmidhuber. Long short-term memory. _Neural_ _computation_,
+
 9(8):1735–1780, 1997.
 
 
 [14] Zhongqiang Huang and Mary Harper. Self-training PCFG grammars with latent annotations
+
 across languages. In _Proceedings of the 2009 Conference on Empirical Methods in Natural_
 _Language Processing_, pages 832–841. ACL, August 2009.
 
 
 [15] Rafal Jozefowicz, Oriol Vinyals, Mike Schuster, Noam Shazeer, and Yonghui Wu. Exploring
+
 the limits of language modeling. _[arXiv preprint arXiv:1602.02410](http://arxiv.org/abs/1602.02410)_, 2016.
 
 
 [16] Łukasz Kaiser and Samy Bengio. Can active memory replace attention? In _Advances in Neural_
+
 _Information Processing Systems, (NIPS)_, 2016.
 
 
 [17] Łukasz Kaiser and Ilya Sutskever. Neural GPUs learn algorithms. In _International Conference_
+
 _on Learning Representations (ICLR)_, 2016.
 
 
-[18] Nal Kalchbrenner, Lasse Espeholt, Karen Simonyan, Aaron van den Oord, Alex Graves, and Koray Kavukcuoglu. Neural machine translation in linear time. _[arXiv preprint arXiv:1610.10099v2](http://arxiv.org/abs/1610.10099)_,
+[18] Nal Kalchbrenner, Lasse Espeholt, Karen Simonyan, Aaron van den Oord, Alex Graves, and Ko
+ray Kavukcuoglu. Neural machine translation in linear time. _[arXiv preprint arXiv:1610.10099v2](http://arxiv.org/abs/1610.10099)_,
 2017.
 
 
 [19] Yoon Kim, Carl Denton, Luong Hoang, and Alexander M. Rush. Structured attention networks.
+
 In _International Conference on Learning Representations_, 2017.
 
 
@@ -781,92 +804,113 @@ In _International Conference on Learning Representations_, 2017.
 
 
 [21] Oleksii Kuchaiev and Boris Ginsburg. Factorization tricks for LSTM networks. _arXiv preprint_
+
 _[arXiv:1703.10722](http://arxiv.org/abs/1703.10722)_, 2017.
 
 
 [22] Zhouhan Lin, Minwei Feng, Cicero Nogueira dos Santos, Mo Yu, Bing Xiang, Bowen
+
 Zhou, and Yoshua Bengio. A structured self-attentive sentence embedding. _arXiv_ _preprint_
 _[arXiv:1703.03130](http://arxiv.org/abs/1703.03130)_, 2017.
 
 
 [23] Minh-Thang Luong, Quoc V. Le, Ilya Sutskever, Oriol Vinyals, and Lukasz Kaiser. Multi-task
+
 sequence to sequence learning. _[arXiv preprint arXiv:1511.06114](http://arxiv.org/abs/1511.06114)_, 2015.
 
 
-[24] Minh-Thang Luong, Hieu Pham, and Christopher D Manning. Effective approaches to attentionbased neural machine translation. _[arXiv preprint arXiv:1508.04025](http://arxiv.org/abs/1508.04025)_, 2015.
+[24] Minh-Thang Luong, Hieu Pham, and Christopher D Manning. Effective approaches to attention
+based neural machine translation. _[arXiv preprint arXiv:1508.04025](http://arxiv.org/abs/1508.04025)_, 2015.
 
 
 11
 
 [25] Mitchell P Marcus, Mary Ann Marcinkiewicz, and Beatrice Santorini. Building a large annotated
+
 corpus of english: The penn treebank. _Computational linguistics_, 19(2):313–330, 1993.
 
 
 [26] David McClosky, Eugene Charniak, and Mark Johnson. Effective self-training for parsing. In
+
 _Proceedings of the Human Language Technology Conference of the NAACL, Main Conference_,
 pages 152–159. ACL, June 2006.
 
 
 [27] Ankur Parikh, Oscar Täckström, Dipanjan Das, and Jakob Uszkoreit. A decomposable attention
+
 model. In _Empirical Methods in Natural Language Processing_, 2016.
 
 
 [28] Romain Paulus, Caiming Xiong, and Richard Socher. A deep reinforced model for abstractive
+
 summarization. _[arXiv preprint arXiv:1705.04304](http://arxiv.org/abs/1705.04304)_, 2017.
 
 
 [29] Slav Petrov, Leon Barrett, Romain Thibaux, and Dan Klein. Learning accurate, compact,
+
 and interpretable tree annotation. In _Proceedings_ _of_ _the_ _21st_ _International_ _Conference_ _on_
 _Computational Linguistics and 44th Annual Meeting of the ACL_, pages 433–440. ACL, July
 2006.
 
 
 [30] Ofir Press and Lior Wolf. Using the output embedding to improve language models. _arXiv_
+
 _[preprint arXiv:1608.05859](http://arxiv.org/abs/1608.05859)_, 2016.
 
 
 [31] Rico Sennrich, Barry Haddow, and Alexandra Birch. Neural machine translation of rare words
+
 with subword units. _[arXiv preprint arXiv:1508.07909](http://arxiv.org/abs/1508.07909)_, 2015.
 
 
 [32] Noam Shazeer, Azalia Mirhoseini, Krzysztof Maziarz, Andy Davis, Quoc Le, Geoffrey Hinton,
+
 and Jeff Dean. Outrageously large neural networks: The sparsely-gated mixture-of-experts
 layer. _[arXiv preprint arXiv:1701.06538](http://arxiv.org/abs/1701.06538)_, 2017.
 
 
-[33] Nitish Srivastava, Geoffrey E Hinton, Alex Krizhevsky, Ilya Sutskever, and Ruslan Salakhutdinov. Dropout: a simple way to prevent neural networks from overfitting. _Journal of Machine_
+[33] Nitish Srivastava, Geoffrey E Hinton, Alex Krizhevsky, Ilya Sutskever, and Ruslan Salakhutdi
+nov. Dropout: a simple way to prevent neural networks from overfitting. _Journal of Machine_
 _Learning Research_, 15(1):1929–1958, 2014.
 
 
 [34] Sainbayar Sukhbaatar, Arthur Szlam, Jason Weston, and Rob Fergus. End-to-end memory
+
 networks. In C. Cortes, N. D. Lawrence, D. D. Lee, M. Sugiyama, and R. Garnett, editors,
 _Advances in Neural Information Processing Systems 28_, pages 2440–2448. Curran Associates,
+
 Inc., 2015.
 
 
 [35] Ilya Sutskever, Oriol Vinyals, and Quoc VV Le. Sequence to sequence learning with neural
+
 networks. In _Advances in Neural Information Processing Systems_, pages 3104–3112, 2014.
 
 
 [36] Christian Szegedy, Vincent Vanhoucke, Sergey Ioffe, Jonathon Shlens, and Zbigniew Wojna.
+
 Rethinking the inception architecture for computer vision. _CoRR_, abs/1512.00567, 2015.
 
 
 [37] Vinyals & Kaiser, Koo, Petrov, Sutskever, and Hinton. Grammar as a foreign language. In
+
 _Advances in Neural Information Processing Systems_, 2015.
 
 
 [38] Yonghui Wu, Mike Schuster, Zhifeng Chen, Quoc V Le, Mohammad Norouzi, Wolfgang
+
 Macherey, Maxim Krikun, Yuan Cao, Qin Gao, Klaus Macherey, et al. Google’s neural machine
 translation system: Bridging the gap between human and machine translation. _arXiv preprint_
 _[arXiv:1609.08144](http://arxiv.org/abs/1609.08144)_, 2016.
 
 
 [39] Jie Zhou, Ying Cao, Xuguang Wang, Peng Li, and Wei Xu. Deep recurrent models with
+
 fast-forward connections for neural machine translation. _CoRR_, abs/1606.04199, 2016.
 
 
 [40] Muhua Zhu, Yue Zhang, Wenliang Chen, Min Zhang, and Jingbo Zhu. Fast and accurate
+
 shift-reduce constituent parsing. In _Proceedings of the 51st Annual Meeting of the ACL (Volume_
 _1:_ _Long Papers)_, pages 434–443. ACL, August 2013.
 

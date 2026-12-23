@@ -3,6 +3,7 @@ package daemon
 import (
 	"bytes"
 	"github.com/rezzminator/harvester/internal/obs"
+	"github.com/rezzminator/harvester/internal/testjail"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -31,7 +32,7 @@ func TestOptionalProxyRequestsRecordDebug(t *testing.T) {
 		var warnings bytes.Buffer
 		proxy := &stdioProxy{
 			endpoint: server.URL, client: obs.WrapClient(&http.Client{}),
-			warnings: &warnings, sessionID: "session",
+			warnings: &warnings, sessionID: "session", closeTimeout: testjail.HangLimit,
 		}
 		proxy.closeSession()
 		if !strings.Contains(warnings.String(), "close daemon session") {

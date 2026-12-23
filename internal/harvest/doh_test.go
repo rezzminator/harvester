@@ -10,6 +10,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/rezzminator/harvester/internal/testjail"
 )
 
 // newTestDOHResolver points a resolver at a local stub endpoint and a
@@ -17,7 +19,7 @@ import (
 func newTestDOHResolver(endpoint string, fallback func(context.Context, string) ([]net.IP, error)) *dohResolver {
 	return &dohResolver{
 		endpoint: endpoint,
-		client:   &http.Client{Timeout: 5 * time.Second},
+		client:   &http.Client{Timeout: testjail.HangLimit},
 		cache:    make(map[string]dohEntry),
 		warned:   make(map[string]bool),
 		fallback: fallback,

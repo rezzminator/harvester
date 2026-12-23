@@ -13,6 +13,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/rezzminator/harvester/internal/testjail"
 )
 
 func TestStdioProxyForwardsCallsThroughDaemon(t *testing.T) {
@@ -90,7 +92,7 @@ func TestStdioProxyLateFailurePreservesRecoveredSession(t *testing.T) {
 	proxy := newStdioProxy(context.Background(), "unused", io.Discard)
 	proxy.endpoint = "http://proxy.test" + "/mcp"
 	proxy.client = &http.Client{Transport: transport}
-	proxy.retryWindow = 2 * time.Second
+	proxy.retryWindow = testjail.HangLimit
 	proxy.retryDelay = time.Millisecond
 	proxy.sessionID = oldSession
 	proxy.protocol = "2025-06-18"

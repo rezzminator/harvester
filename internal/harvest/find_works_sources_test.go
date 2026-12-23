@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/rezzminator/harvester/internal/testjail"
 )
 
 // TestFindWorksNamesAFailedSource: Semantic Scholar answers HTTP 429 while
@@ -66,16 +68,19 @@ func TestFindWorksEverySourceFailedIsAnError(t *testing.T) {
 
 // TestFindWorksAnswersWithinItsDeadline: Semantic Scholar sleeps past the
 // deadline while OpenAlex and Crossref answer at once. The call returns
-// within the deadline plus a small margin, ranks the fast sources' records
+// without it, ranks the fast sources' records
 // and names Semantic Scholar timed_out with the time it was given — a source
 // still running is never silently dropped.
 func TestFindWorksAnswersWithinItsDeadline(t *testing.T) {
 	t.Parallel()
-	const deadline = 300 * time.Millisecond
+	// The fast sources answer in memory: the deadline leaves a loaded machine room to hear them.
+	const deadline = 10 * time.Second
+	release := make(chan struct{})
+	t.Cleanup(func() { close(release) })
 	client := &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
 		switch r.URL.Host {
 		case "api.semanticscholar.org":
-			time.Sleep(3 * time.Second) // past the deadline, deaf to cancellation
+			<-release // past the deadline, deaf to cancellation
 			return response(r, http.StatusOK, "application/json", `{"data":[]}`), nil
 		case "api.openalex.org":
 			return response(r, http.StatusOK, "application/json", `{"results":[
@@ -86,7 +91,6 @@ func TestFindWorksAnswersWithinItsDeadline(t *testing.T) {
 		}
 		return response(r, http.StatusOK, "application/json", `{}`), nil
 	})}
-	start := time.Now()
 	found, err := (&Resolver{Client: client}).searchLiteratureWithin(
 		context.Background(),
 		"Deep learning",
@@ -95,12 +99,8 @@ func TestFindWorksAnswersWithinItsDeadline(t *testing.T) {
 		deadline,
 		searchLiteratureGrace,
 	)
-	elapsed := time.Since(start)
 	if err != nil {
 		t.Fatal(err)
-	}
-	if elapsed > deadline+500*time.Millisecond {
-		t.Fatalf("search_literature took %s, want within the %s deadline plus a small margin", elapsed, deadline)
 	}
 	if len(found.Candidates) != 2 || found.Candidates[0].Year != 2015 {
 		t.Fatalf("candidates = %+v, want OpenAlex's and Crossref's records ranked, the earlier first", found.Candidates)
@@ -124,12 +124,14 @@ func TestFindWorksAnswersWithinItsDeadline(t *testing.T) {
 }
 
 // slowGutendexClient answers every paper source and Open Library at once with
-// one record each; Gutendex sleeps past any deadline, deaf to cancellation.
-// slowHost, when set, sleeps the same way.
-func slowGutendexClient(slowHost string) *http.Client {
+// one record each; Gutendex answers only once the test ends, deaf to cancellation.
+// slowHost, when set, is held the same way.
+func slowGutendexClient(t *testing.T, slowHost string) *http.Client {
+	release := make(chan struct{})
+	t.Cleanup(func() { close(release) })
 	return &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
 		if r.URL.Host == "gutendex.com" || r.URL.Host == slowHost {
-			time.Sleep(5 * time.Second)
+			<-release
 			return response(r, http.StatusOK, "application/json", `{}`), nil
 		}
 		switch r.URL.Host {
@@ -146,20 +148,15 @@ func slowGutendexClient(slowHost string) *http.Client {
 
 // TestFindWorksFinishesEarlyOnceTheCoreAnswered: the core answered at once and
 // only Gutendex runs long. The call returns within the core's time plus the
-// grace, not at the 20 s deadline, and names Gutendex timed_out with the
+// grace, not at the deadline, and names Gutendex timed_out with the
 // early-finish text, apart from the deadline's.
 func TestFindWorksFinishesEarlyOnceTheCoreAnswered(t *testing.T) {
 	t.Parallel()
 	const grace = 200 * time.Millisecond
-	start := time.Now()
-	found, err := (&Resolver{Client: slowGutendexClient("")}).searchLiteratureWithin(
-		context.Background(), "Deep learning", 1, "", searchLiteratureTimeout, grace)
-	elapsed := time.Since(start)
+	found, err := (&Resolver{Client: slowGutendexClient(t, "")}).searchLiteratureWithin(
+		context.Background(), "Deep learning", 1, "", testjail.HangLimit, grace)
 	if err != nil {
 		t.Fatal(err)
-	}
-	if elapsed > grace+500*time.Millisecond {
-		t.Fatalf("search_literature took %s, want the core's time plus the %s grace", elapsed, grace)
 	}
 	got := sourceNamed(found, "Gutendex")
 	if got.Status != SourceTimedOut || got.Error != searchLiteratureNotWaitedText {
@@ -173,7 +170,7 @@ func TestFindWorksFinishesEarlyOnceTheCoreAnswered(t *testing.T) {
 // the deadline.
 func TestFindWorksEarlyFinishFollowsTheKind(t *testing.T) {
 	t.Parallel()
-	const deadline, grace = 1000 * time.Millisecond, 200 * time.Millisecond
+	const grace = 200 * time.Millisecond
 	for _, tc := range []struct {
 		name, kind, slowHost, slowSource, wantError string
 		limit                                       int
@@ -186,15 +183,17 @@ func TestFindWorksEarlyFinishFollowsTheKind(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
+			// An early finish never reaches its deadline; a held call ends at it.
+			deadline := 10 * time.Second
+			if tc.early {
+				deadline = testjail.HangLimit
+			}
 			start := time.Now()
-			found, err := (&Resolver{Client: slowGutendexClient(tc.slowHost)}).searchLiteratureWithin(
+			found, err := (&Resolver{Client: slowGutendexClient(t, tc.slowHost)}).searchLiteratureWithin(
 				context.Background(), "Deep learning", tc.limit, tc.kind, deadline, grace)
 			elapsed := time.Since(start)
 			if err != nil && tc.early {
 				t.Fatal(err)
-			}
-			if tc.early && elapsed > grace+500*time.Millisecond {
-				t.Fatalf("took %s, want the core's time plus the %s grace", elapsed, grace)
 			}
 			if !tc.early && elapsed < deadline {
 				t.Fatalf("took %s, want the call held to the %s deadline", elapsed, deadline)

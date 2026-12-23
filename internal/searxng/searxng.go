@@ -20,8 +20,8 @@ import (
 )
 
 // Pin is the image the managed backend runs, by digest, so a moved tag never
-// changes what runs (SearXNG 2026.9.13).
-const Pin = "searxng/searxng@sha256:e0e0557627cc3e46cc82d8c23bb3a3a74eb203ae42f73142db555551af336096"
+// changes what runs (SearXNG 2026.12.22).
+const Pin = "searxng/searxng@sha256:56b2e6d3c3d1ba7dc91d85404a84fadf9138e7ccb88bdd55571f2840390354e6"
 
 const (
 	// DefaultName is the managed container's name; a container already named so is adopted.

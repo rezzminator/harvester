@@ -7,9 +7,12 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/rezzminator/harvester/internal/testjail"
 )
 
 // TestFetchFailureIsCachedBeforeItsFlightEnds: the leader of a failed walk
@@ -267,7 +270,7 @@ func TestFetchLeaderCancelIsNeitherSharedNorCached(t *testing.T) {
 		defer cancel()
 		leader := make(chan Result, 1)
 		go func() { leader <- h.Fetch(ctx, source) }()
-		deadline := time.Now().Add(5 * time.Second)
+		deadline := time.Now().Add(testjail.HangLimit)
 		for calls.Load() == before && time.Now().Before(deadline) {
 			time.Sleep(time.Millisecond)
 		}
@@ -277,10 +280,13 @@ func TestFetchLeaderCancelIsNeitherSharedNorCached(t *testing.T) {
 		<-leader
 	}
 
+	twinJoined := make(chan struct{})
+	var joinOnce sync.Once
+	h.hooks.joined = func(string) { joinOnce.Do(func() { close(twinJoined) }) }
 	joined := make(chan Result, 1)
 	cancelledWalk("https://leader.example.test/joined", func() {
 		go func() { joined <- h.Fetch(context.Background(), "https://leader.example.test/joined") }()
-		time.Sleep(20 * time.Millisecond) // let the twin reach the flight
+		<-twinJoined
 	})
 	if twin := <-joined; twin.Error == "" || liveCalls.Load() == 0 {
 		t.Fatalf("joined caller answered %q from the cancelled walk; want a walk of its own", twin.Error)

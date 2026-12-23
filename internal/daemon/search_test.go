@@ -15,6 +15,7 @@ import (
 	"github.com/rezzminator/harvester/internal/deps"
 	"github.com/rezzminator/harvester/internal/obs"
 	"github.com/rezzminator/harvester/internal/searxng"
+	"github.com/rezzminator/harvester/internal/testjail"
 )
 
 // TestServeEnsuresSearchBesideTheSocket: the search ensure runs once per start, the socket answers
@@ -40,10 +41,10 @@ func TestServeEnsuresSearchBesideTheSocket(t *testing.T) {
 		if runtime.Paths.Home != cfg.Paths.Home {
 			t.Fatalf("search ensure got home %q, want %q", runtime.Paths.Home, cfg.Paths.Home)
 		}
-	case <-time.After(2 * time.Second):
+	case <-time.After(testjail.HangLimit):
 		t.Fatal("serve never started its search ensure")
 	}
-	waitCtx, waitCancel := context.WithTimeout(t.Context(), 2*time.Second)
+	waitCtx, waitCancel := context.WithTimeout(t.Context(), testjail.HangLimit)
 	defer waitCancel()
 	for {
 		if _, err := Status(waitCtx, cfg); err == nil {
@@ -58,7 +59,7 @@ func TestServeEnsuresSearchBesideTheSocket(t *testing.T) {
 	cancel()
 	select {
 	case <-done:
-	case <-time.After(5 * time.Second):
+	case <-time.After(testjail.HangLimit):
 		t.Fatal("serve did not return")
 	}
 	select {

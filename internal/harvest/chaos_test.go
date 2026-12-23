@@ -20,6 +20,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/rezzminator/harvester/internal/testjail"
 )
 
 // chaosSeed replays one chaos workload: `go test -run '^TestHarvesterChaos$'
@@ -571,7 +573,7 @@ func waitChaos(t *testing.T, seed uint64, wait *sync.WaitGroup, what string) {
 	}()
 	select {
 	case <-done:
-	case <-time.After(60 * time.Second):
+	case <-time.After(5 * time.Minute):
 		stacks := make([]byte, 1<<20)
 		t.Fatalf("seed %d: %s never answered every caller:\n%s", seed, what, stacks[:runtime.Stack(stacks, true)])
 	}
@@ -581,7 +583,7 @@ func waitChaos(t *testing.T, seed uint64, wait *sync.WaitGroup, what string) {
 // before the storm; a count still above it after 10 s fails with the stacks.
 func checkNoGoroutineLeak(t *testing.T, seed uint64, baseline int) {
 	t.Helper()
-	deadline := time.Now().Add(10 * time.Second)
+	deadline := time.Now().Add(testjail.HangLimit)
 	for runtime.NumGoroutine() > baseline && time.Now().Before(deadline) {
 		time.Sleep(10 * time.Millisecond)
 	}
