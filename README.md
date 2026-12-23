@@ -130,14 +130,14 @@ Install the native plugin for each engine you use:
 - **Claude Code:**
 
   ```sh
-  claude plugin marketplace add rezzminator/harvester
+  claude plugin marketplace add rezzminator/professor
   claude plugin install harvester@professor
   ```
 
 - **Codex:**
 
   ```sh
-  codex plugin marketplace add rezzminator/harvester
+  codex plugin marketplace add rezzminator/professor
   codex plugin add harvester@professor
   ```
 
@@ -149,9 +149,8 @@ Install the native plugin for each engine you use:
   opencode plugin --global "file://$PWD/plugins/harvester"
   ```
 
-The Claude plugin installs from this repository's own marketplace
-(`.claude-plugin/marketplace.json`); the Codex marketplace, named `professor`, is
-`.agents/plugins/marketplace.json`.
+Both engines install from Professor's marketplace, `rezzminator/professor`, which
+lists this plugin beside the others of its family.
 OpenCode loads the packaged plugin's config hook, which registers `mcp.harvester`
 only when no explicit entry already exists. The plugin uses the same launcher
 and `harvester mcp` command on all engines.
