@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/rezzminator/harvester/internal/clock"
+	"github.com/rezzminator/harvester/internal/testjail"
 )
 
 type proxyCancellationClock struct {
@@ -35,8 +36,10 @@ func TestStdioProxyCancellationStopsUndeliveredRetry(t *testing.T) {
 	var mutations atomic.Int32
 	proxy := newStdioProxy(context.Background(), "unused", io.Discard)
 
-	proxy.retryDelay = 200 * time.Millisecond
-	proxy.retryWindow = time.Second
+	// The retry timer never fires: only the cancellation can end the wait.
+	testClock := &proxyCancellationClock{Clock: clock.NewFake(time.Unix(0, 0)), timerCreated: make(chan struct{}, 1)}
+	proxy.clock = testClock
+	proxy.retryWindow = testjail.HangLimit
 	proxy.client = &http.Client{Transport: proxyTestTransport(func(request *http.Request) (*http.Response, error) {
 		var frame proxyFrame
 		if err := json.NewDecoder(request.Body).Decode(&frame); err != nil {
@@ -128,7 +131,7 @@ func TestStdioProxyCancellationWinsAtRetryReinitializationBoundary(t *testing.T)
 	harness.write(t, `{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":2}}`)
 	// The cancellation needs a session too, so it waits behind the held replay;
 	// the request must already be cancelled when the replay boundary opens.
-	deadline := time.After(2 * time.Second)
+	deadline := time.After(testjail.HangLimit)
 	for {
 		proxy.requestMutex.Lock()
 		request := proxy.requests["number:2"]
@@ -211,7 +214,7 @@ func TestStdioProxyReusesCancelledStartedRequestID(t *testing.T) {
 	release()
 	select {
 	case <-reusedStarted:
-	case <-time.After(time.Second):
+	case <-time.After(testjail.HangLimit):
 		t.Fatal("reused request did not reach daemon after the old cancellation notification completed")
 	}
 	if response := harness.read(t); response["id"] != float64(3) || response["result"] == nil {

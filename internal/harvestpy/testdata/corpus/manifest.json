@@ -101,7 +101,7 @@
       ],
       "raw_bytes": 656574,
       "raw_sha256": "a3ac82bb9eb8664b93961a2a9ff6def3d70e3a9f63d92721143c1f391d04edec",
-      "oracle_sha256": "8e4e6ee39d5225eaf6c0f4298f818c29cde5dcb95bedc4592c44bd22f2e5dc4b",
+      "oracle_sha256": "dd4accd3be6503a43bb18653913f2179025db7839bbe32ba087d11933ead245e",
       "raw_sha256s": [
         "a3ac82bb9eb8664b93961a2a9ff6def3d70e3a9f63d92721143c1f391d04edec"
       ]
@@ -173,7 +173,7 @@
       ],
       "raw_bytes": 21223,
       "raw_sha256": "d0850096c26e9c888acaf2d6e2ac029e86f66f51a87461b77b94f1639d309b79",
-      "oracle_sha256": "666367bb42a940280d280854d0127e0bc49fc67c54c12705e0f9f3027fd33faa",
+      "oracle_sha256": "a7a85bd7fa1c5a8c73df8bad29221487c2b6fea1ab586a74ff2009f4317a9266",
       "raw_sha256s": [
         "d0850096c26e9c888acaf2d6e2ac029e86f66f51a87461b77b94f1639d309b79"
       ]
@@ -197,7 +197,7 @@
       ],
       "raw_bytes": 22496,
       "raw_sha256": "6ff39e5bf94129a072b74e34765d7e0508240096cec474a8e74a7de2eca6b84d",
-      "oracle_sha256": "8c716134be508d9fcdd7f4af5e931599b3efe9ebe11793de38070f9477655162",
+      "oracle_sha256": "e195b273498387b00d30da5805e8c85974e658ae077a706c88796ea1cceba5b6",
       "raw_sha256s": [
         "6ff39e5bf94129a072b74e34765d7e0508240096cec474a8e74a7de2eca6b84d"
       ]
@@ -385,7 +385,7 @@
       "raw_path": "raw/binary/scholar-arxiv-attention.pdf",
       "raw_bytes": 2215244,
       "raw_sha256": "bdfaa68d8984f0dc02beaca527b76f207d99b666d31d1da728ee0728182df697",
-      "oracle_sha256": "970269dcc6de4e5c731de94720763d472d36eaa0e67feeb37b432c41a5c0f66b",
+      "oracle_sha256": "a1637f28e200d55ac335441cd09201870f8aca7dcb2468c40224acd4c6926856",
       "raw_sha256s": [
         "bdfaa68d8984f0dc02beaca527b76f207d99b666d31d1da728ee0728182df697"
       ]
@@ -471,12 +471,12 @@
       "method": "office:docling",
       "cache_status": "miss",
       "content_chars": 13587,
-      "body_bytes": 13630,
+      "body_bytes": 13619,
       "oracle_path": "oracle/office-calibre-docx.md",
       "raw_path": "raw/binary/office-calibre-docx.docx",
       "raw_bytes": 1311881,
       "raw_sha256": "269329fc7ae54b3f289b3ac52efde387edc2e566ef9a48d637e841022c7e0eab",
-      "oracle_sha256": "b314a33d873fc8a51688f6d6138ea6cca3a4a4e70a93fdf796182a2be552a362",
+      "oracle_sha256": "66f2342988e7b201d9dff021b1c9c170847ef970b3a57698222062b864a7a32c",
       "raw_sha256s": [
         "269329fc7ae54b3f289b3ac52efde387edc2e566ef9a48d637e841022c7e0eab"
       ]
@@ -512,7 +512,7 @@
       "method": "office:docling",
       "cache_status": "miss",
       "content_chars": 199367,
-      "body_bytes": 199368,
+      "body_bytes": 186732,
       "oracle_path": "oracle/office-microsoft-xlsx.md",
       "raw_path": "raw/binary/office-microsoft-xlsx-local.xlsx",
       "raw_bytes": 83418,
@@ -521,7 +521,7 @@
       "conversion_dispatch_count": 1,
       "local_source_path": "raw/binary/office-microsoft-xlsx-local.xlsx",
       "raw_sha256": "c3f17156ab7c192571ecfc742e88c16a4b7243a4d4b4a420fcb68dec44e10196",
-      "oracle_sha256": "3d1c603c59c13b5bad9599ee8eb7f261bf8fb406a8b0f35d364119928a1873cb",
+      "oracle_sha256": "49ec17e3a0287a2a83054b3fa1a796fb39b13d602886f70365fb9f1d686d7307",
       "network_raw_path": "raw/binary/office-microsoft-xlsx.zip",
       "network_raw_sha256": "c3f17156ab7c192571ecfc742e88c16a4b7243a4d4b4a420fcb68dec44e10196",
       "raw_sha256s": [
@@ -651,7 +651,7 @@
       ],
       "raw_bytes": 50511,
       "raw_sha256": "0459a78c1793e00b874a8d7ee1bb6bc44997527e7fdef30657a54bb64a8cd05f",
-      "oracle_sha256": "ee67b7a33e2ceff6f83d6ff093ac6fed3f91c8616a2015750ec1ad699ef20c48",
+      "oracle_sha256": "5214e9e8056efe38cba4c822ea48910f4b0409b1937149cec7aecd43ff67af84",
       "raw_sha256s": [
         "0459a78c1793e00b874a8d7ee1bb6bc44997527e7fdef30657a54bb64a8cd05f"
       ]
@@ -699,7 +699,7 @@
       ],
       "raw_bytes": 34250,
       "raw_sha256": "553c24101f0d975f1af72161806475ed71b1401363794f0a67dfdd500a1c2737",
-      "oracle_sha256": "e4c1940358cfe45f7dc57eebb9db55ad7a1b56ebafbaceccb19e49d84b3d617e",
+      "oracle_sha256": "4fb3e258f701b0b7c9975ce4d73dbdaf47082571a7cf4f281e2b14025a4aa1b4",
       "raw_sha256s": [
         "553c24101f0d975f1af72161806475ed71b1401363794f0a67dfdd500a1c2737"
       ]
@@ -723,7 +723,7 @@
       ],
       "raw_bytes": 1040954,
       "raw_sha256": "78d0eefbe60cfe7345ffdafede7294f055b04e53bd520360ff699b24f81e2b4b",
-      "oracle_sha256": "433daf0271f234a3eaecf53dd8b4bf41b09a003b0ed366ffb8643865e9dff2b9",
+      "oracle_sha256": "d9fb21e34d8416eb4070760e9b874671175ea8ceff8e4d402fe5385109c88d2e",
       "raw_sha256s": [
         "78d0eefbe60cfe7345ffdafede7294f055b04e53bd520360ff699b24f81e2b4b"
       ]

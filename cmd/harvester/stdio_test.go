@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"strings"
 	"testing"
@@ -13,6 +14,7 @@ import (
 	"github.com/rezzminator/harvester/internal/config"
 	"github.com/rezzminator/harvester/internal/daemon"
 	"github.com/rezzminator/harvester/internal/paths"
+	"github.com/rezzminator/harvester/internal/testjail"
 	"os"
 	"path/filepath"
 )
@@ -39,7 +41,7 @@ func TestStdioReturnsOutputFailureWithInputStillOpen(t *testing.T) {
 		if !errors.Is(err, want) {
 			t.Fatalf("output error lost: %v", err)
 		}
-	case <-time.After(time.Second):
+	case <-time.After(testjail.HangLimit):
 		_ = feed.Close()
 		<-done
 		t.Fatal("stdio waited for external input after SDK output failed")
@@ -50,7 +52,7 @@ func TestStdioRecoversMalformedFrame(t *testing.T) {
 	runtime := stdioRuntime(t)
 	input, feed := io.Pipe()
 	output, receive := io.Pipe()
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), testjail.HangLimit)
 	defer cancel()
 	defer input.Close()
 	defer output.Close()
@@ -77,7 +79,7 @@ func TestStdioRecoversMalformedFrame(t *testing.T) {
 	_ = feed.Close()
 	select {
 	case <-done:
-	case <-time.After(5 * time.Second):
+	case <-time.After(testjail.HangLimit):
 		t.Fatal("stdio did not stop")
 	}
 }
@@ -107,7 +109,7 @@ func stdioRuntime(t *testing.T) config.Runtime {
 			t.Error(err)
 		}
 	})
-	ready := time.NewTimer(2 * time.Second)
+	ready := time.NewTimer(testjail.HangLimit)
 	defer ready.Stop()
 	ticker := time.NewTicker(5 * time.Millisecond)
 	defer ticker.Stop()
@@ -128,6 +130,10 @@ func stdioRuntime(t *testing.T) config.Runtime {
 func TestStopDrainsServeCleanly(t *testing.T) {
 	_ = stdioRuntime(t)
 	var stdout, stderr bytes.Buffer
+	// The running daemon is this very build: replace-daemon leaves it alone.
+	if code := run(t.Context(), []string{"replace-daemon"}, strings.NewReader(""), &stdout, &stderr); code != 0 || stdout.String() != fmt.Sprintf("harvester daemon current version=%s pid=%d\n", version, os.Getpid()) {
+		t.Fatalf("replace-daemon code=%d output=%s error=%s", code, &stdout, &stderr)
+	}
 	if code := run(t.Context(), []string{"stop"}, strings.NewReader(""), &stdout, &stderr); code != 0 {
 		t.Fatalf("stop code=%d error=%s", code, &stderr)
 	}
@@ -135,5 +141,9 @@ func TestStopDrainsServeCleanly(t *testing.T) {
 	stderr.Reset()
 	if code := run(t.Context(), []string{"status", "--json"}, strings.NewReader(""), &stdout, &stderr); code != 1 || !strings.Contains(stdout.String(), `"running":false`) {
 		t.Fatalf("status after stop code=%d output=%s error=%s", code, &stdout, &stderr)
+	}
+	stdout.Reset()
+	if code := run(t.Context(), []string{"replace-daemon", "--json"}, strings.NewReader(""), &stdout, &stderr); code != 0 || stdout.String() != `{"state":"absent"}`+"\n" {
+		t.Fatalf("replace-daemon after stop code=%d output=%s error=%s", code, &stdout, &stderr)
 	}
 }

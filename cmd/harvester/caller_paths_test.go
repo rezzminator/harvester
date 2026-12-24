@@ -12,11 +12,11 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/rezzminator/harvester/internal/config"
 	"github.com/rezzminator/harvester/internal/daemon"
 	"github.com/rezzminator/harvester/internal/paths"
+	"github.com/rezzminator/harvester/internal/testjail"
 )
 
 func TestMCPRelativeFilesUseEachCallerDirectory(t *testing.T) {
@@ -38,7 +38,7 @@ func TestMCPRelativeFilesUseEachCallerDirectory(t *testing.T) {
 	}
 	cfg.Version = version
 	defer func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+		ctx, cancel := context.WithTimeout(context.Background(), testjail.HangLimit)
 		defer cancel()
 		if err := daemon.Stop(ctx, cfg); err != nil {
 			t.Error(err)
@@ -60,7 +60,7 @@ func TestMCPRelativeFilesUseEachCallerDirectory(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
+			ctx, cancel := context.WithTimeout(t.Context(), testjail.HangLimit)
 			defer cancel()
 			command := exec.CommandContext(ctx, executable, "mcp")
 			command.Dir = dir

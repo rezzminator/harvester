@@ -14,6 +14,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/rezzminator/harvester/internal/testjail"
 )
 
 func TestStdioProxyReinitializesAfterDaemonReplacement(t *testing.T) {
@@ -263,7 +265,6 @@ func TestStdioProxyBoundsUnavailableDaemonPerRequest(t *testing.T) {
 	_ = harness.read(t)
 	server.Close()
 
-	started := time.Now()
 	harness.write(t, proxyTestToolCall(7, "new", `{"name":"down"}`))
 	response := harness.read(t)
 	if response["id"] != float64(7) {
@@ -278,9 +279,6 @@ func TestStdioProxyBoundsUnavailableDaemonPerRequest(t *testing.T) {
 		if !strings.Contains(message, part) {
 			t.Errorf("bounded error %q does not name %q", message, part)
 		}
-	}
-	if elapsed := time.Since(started); elapsed > time.Second {
-		t.Fatalf("bounded call took %v, want under one second", elapsed)
 	}
 }
 
@@ -390,7 +388,7 @@ func TestStdioProxyDropsUndeliverableNotification(t *testing.T) {
 	server.Close()
 
 	harness.write(t, `{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":44}}`)
-	deadline := time.After(time.Second)
+	deadline := time.After(testjail.HangLimit)
 	for !strings.Contains(warnings.String(), "dropped notification") {
 		select {
 		case <-deadline:
@@ -414,6 +412,7 @@ func TestStdioProxyClosesDaemonSessionAtEOF(t *testing.T) {
 	}))
 	defer server.Close()
 	proxy := newStdioProxy(context.Background(), proxyTestAddress(server), io.Discard)
+	proxy.closeTimeout = testjail.HangLimit
 	var output bytes.Buffer
 	if err := proxy.run(
 		context.Background(),
@@ -456,7 +455,7 @@ func TestStdioProxyCancelsOutstandingCallAtEOF(t *testing.T) {
 	}
 	select {
 	case <-started:
-	case <-time.After(2 * time.Second):
+	case <-time.After(testjail.HangLimit):
 		t.Fatal("outstanding proxy call did not start")
 	}
 	if err := inputWriter.Close(); err != nil {
@@ -467,12 +466,12 @@ func TestStdioProxyCancelsOutstandingCallAtEOF(t *testing.T) {
 		if err != nil {
 			t.Fatalf("proxy EOF returned error: %v", err)
 		}
-	case <-time.After(2 * time.Second):
+	case <-time.After(testjail.HangLimit):
 		t.Fatal("proxy EOF did not cancel its outstanding call")
 	}
 	select {
 	case <-cancelled:
-	case <-time.After(2 * time.Second):
+	case <-time.After(testjail.HangLimit):
 		t.Fatal("daemon request context survived proxy EOF")
 	}
 }

@@ -45,6 +45,8 @@ func TestMain(m *testing.M) {
 		}
 		os.Exit(0)
 	}
+	// A probe a loaded machine answers late is no unhealthy daemon: no test here expects one to expire.
+	probeTimeout = testjail.HangLimit
 	os.Exit(testjail.Run(m))
 }
 
@@ -93,7 +95,7 @@ func foreground(t *testing.T, runtime config.Runtime) {
 			}
 		})
 	})
-	ready, cancelReady := context.WithTimeout(t.Context(), 2*time.Second)
+	ready, cancelReady := context.WithTimeout(t.Context(), testjail.HangLimit)
 	defer cancelReady()
 	// Probe as fast as a starting proxy can: a starting daemon reads absent until it serves, never
 	// half made (its socket bound but not yet private).
@@ -169,7 +171,7 @@ func TestEnsureStartsDetachedRecoversAndDoesNotDowngradeOldProxy(t *testing.T) {
 	if err := syscall.Kill(first.PID, syscall.SIGKILL); err != nil {
 		t.Fatal(err)
 	}
-	reaped, cancelReaped := context.WithTimeout(t.Context(), 2*time.Second)
+	reaped, cancelReaped := context.WithTimeout(t.Context(), testjail.HangLimit)
 	defer cancelReaped()
 	for syscall.Kill(first.PID, 0) != syscall.ESRCH {
 		select {
@@ -334,7 +336,7 @@ func TestEnsureStartFailureAnswersMCPWithLogPath(t *testing.T) {
 		// The proxy gives up once the failed daemon has written its failure to
 		// the log, never at a fixed time a loaded host can miss; the bound only
 		// ends a start that never writes it.
-		bounded, cancel := context.WithTimeout(ctx, 10*time.Second)
+		bounded, cancel := context.WithTimeout(ctx, testjail.HangLimit)
 		defer cancel()
 		watched := make(chan struct{})
 		go func() {
@@ -506,7 +508,7 @@ func TestDrainBoundDoesNotWaitForeverForNoncooperativeWork(t *testing.T) {
 		if !errors.Is(err, context.DeadlineExceeded) {
 			t.Fatalf("drain timeout=%v", err)
 		}
-	case <-time.After(150 * time.Millisecond):
+	case <-time.After(testjail.HangLimit):
 		gate.active.Done()
 		<-done
 		t.Fatal("daemon drain ignored its deadline while waiting for noncooperative work")
@@ -587,7 +589,7 @@ func TestStopAlsoStopsTheSuccessorThatTookOverTheDrain(t *testing.T) {
 	done := make(chan error, 1)
 	go func() { done <- server.Serve(listener) }()
 	defer func() { server.Close(); <-done; os.Remove(endpoint) }()
-	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), testjail.HangLimit)
 	defer cancel()
 	stopErr := Stop(ctx, runtime)
 	mu.Lock()
@@ -732,7 +734,7 @@ func TestProxyStartsDaemonBeforeAnyFrameAndLeavesItRunningAtEOF(t *testing.T) {
 	defer cancel()
 	done := make(chan error, 1)
 	go func() { done <- Proxy(ctx, runtime, input, io.Discard, io.Discard) }()
-	deadline := time.NewTimer(500 * time.Millisecond)
+	deadline := time.NewTimer(testjail.HangLimit)
 	defer deadline.Stop()
 	ticker := time.NewTicker(5 * time.Millisecond)
 	defer ticker.Stop()
@@ -811,7 +813,7 @@ func TestEnsureReloadsDiskConfigWhileOldDaemonDrains(t *testing.T) {
 	done := make(chan error, 1)
 	go func() { done <- server.Serve(listener) }()
 	t.Cleanup(func() { server.Close(); lock.Close() })
-	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), testjail.HangLimit)
 	defer cancel()
 	result := make(chan StatusInfo, 1)
 	failure := make(chan error, 1)

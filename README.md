@@ -31,6 +31,14 @@ The `harvester` executable supports these entry points:
   authenticated external MCP gateway.
 - `harvester setup [--offline]` provisions conversion support, sets up web
   search (see [Web search](#web-search)) and refreshes the daemon.
+- `harvester replace-daemon [--json]` makes the running daemon this very
+  binary, for an installer that has just put it in place. A daemon of another
+  version, a newer one included, or of the same version built from other bytes
+  hands off to it: calls in flight finish on the old daemon, new calls reach the
+  new one, and no client restarts. A daemon already running these bytes is left
+  alone. With none running it starts none, unless `external.enabled` wants the
+  gateway up. `--json` answers `{"state": "absent|started|current|replaced",
+  "previous_version", "daemon"}`, or `{"error"}` with exit 1.
 - `harvester doctor [--json] [--skip-conversion]` checks the whole harvester,
   one row per part: configuration, the binary and its stable link, the daemon,
   the external gateway, the cache, search (the backend in effect, Docker, the
@@ -122,14 +130,14 @@ Install the native plugin for each engine you use:
 - **Claude Code:**
 
   ```sh
-  claude plugin marketplace add rezzminator/harvester
+  claude plugin marketplace add rezzminator/professor
   claude plugin install harvester@professor
   ```
 
 - **Codex:**
 
   ```sh
-  codex plugin marketplace add rezzminator/harvester
+  codex plugin marketplace add rezzminator/professor
   codex plugin add harvester@professor
   ```
 
@@ -141,9 +149,8 @@ Install the native plugin for each engine you use:
   opencode plugin --global "file://$PWD/plugins/harvester"
   ```
 
-The Claude plugin installs from this repository's own marketplace
-(`.claude-plugin/marketplace.json`); the Codex marketplace, named `professor`, is
-`.agents/plugins/marketplace.json`.
+Both engines install from Professor's marketplace, `rezzminator/professor`, which
+lists this plugin beside the others of its family.
 OpenCode loads the packaged plugin's config hook, which registers `mcp.harvester`
 only when no explicit entry already exists. The plugin uses the same launcher
 and `harvester mcp` command on all engines.
@@ -204,7 +211,8 @@ a proxy's environment never replaces it, an older proxy's replacement is refused
 until the configuration changes, and `harvester setup` applies a changed environment.
 `harvester setup` refreshes the daemon after setup to apply current
 configuration. `harvester status [--json]` reports the daemon, and
-`harvester stop` drains and stops it.
+`harvester stop` drains and stops it. `status --json` carries
+`executable_sha256`, the hash of the bytes the daemon runs.
 
 When `external.enabled` is set, the same daemon also serves the optional
 authenticated gateway at `127.0.0.1:18378` by default. `harvester setup` then
@@ -327,3 +335,6 @@ Run the build, vet, and test checks from the module root as described in
 [Testing](docs/testing.md). `plugins/harvester/` contains the native manifests,
 OpenCode config hook, and launcher; the launcher verifies release assets
 against `SHA256SUMS` and installs the versioned binary under `HARVESTER_HOME`.
+A binary already in place is run as it is; `HARVESTER_VERIFY_BINARY=1`, for an
+installer, first checks it against `SHA256SUMS` and replaces a local build of
+the same version with the release's.

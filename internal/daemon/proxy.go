@@ -35,6 +35,8 @@ type stdioProxy struct {
 	client                    *http.Client
 	clock                     clock.Clock
 	retryWindow, retryDelay   time.Duration
+	window                    func(context.Context, time.Duration) (context.Context, context.CancelFunc)
+	closeTimeout              time.Duration
 	initialize, initialized   []byte
 	sessionID, protocol       string
 	sessionGeneration         uint64
@@ -102,7 +104,7 @@ func newStdioProxy(_ context.Context, address string, warnings io.Writer) *stdio
 	if warnings == nil {
 		warnings = os.Stderr
 	}
-	return &stdioProxy{address: address, endpoint: "http://" + address + "/mcp", warnings: warnings, client: &http.Client{Transport: http.DefaultTransport}, clock: clock.Real, retryWindow: proxyRetryWindow, retryDelay: proxyRetryDelay, ensureGate: make(chan struct{}, 1), requests: make(map[string]*proxyRequestState), requestTails: make(map[string]*proxyRequestState)}
+	return &stdioProxy{address: address, endpoint: "http://" + address + "/mcp", warnings: warnings, client: &http.Client{Transport: http.DefaultTransport}, clock: clock.Real, retryWindow: proxyRetryWindow, retryDelay: proxyRetryDelay, window: context.WithTimeout, closeTimeout: proxyCloseTimeout, ensureGate: make(chan struct{}, 1), requests: make(map[string]*proxyRequestState), requestTails: make(map[string]*proxyRequestState)}
 }
 func (proxy *stdioProxy) run(ctx context.Context, input io.Reader, output io.Writer) error {
 	ctx, cancel := context.WithCancel(ctx)
@@ -300,7 +302,7 @@ func (proxy *stdioProxy) forward(ctx context.Context, raw []byte, output io.Writ
 	}
 }
 func (proxy *stdioProxy) sendWithRetry(ctx context.Context, frame []byte, isHandshake bool) ([]byte, error) {
-	retryCtx, cancel := context.WithTimeout(ctx, proxy.retryWindow)
+	retryCtx, cancel := proxy.window(ctx, proxy.retryWindow)
 	defer cancel()
 	var lastErr error
 	replayedLostSession := false
@@ -521,7 +523,7 @@ func (proxy *stdioProxy) closeSession() {
 	if session.sessionID == "" {
 		return
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), proxyCloseTimeout)
+	ctx, cancel := context.WithTimeout(context.Background(), proxy.closeTimeout)
 	defer cancel()
 	request, err := http.NewRequestWithContext(obs.Presence(ctx), http.MethodDelete, proxy.endpoint, http.NoBody)
 	if err != nil {

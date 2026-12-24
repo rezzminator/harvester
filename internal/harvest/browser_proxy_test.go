@@ -13,6 +13,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/rezzminator/harvester/internal/testjail"
 )
 
 // startProxyForTest starts one proxy, fails the test if it cannot start, and
@@ -65,7 +67,7 @@ func TestBrowserProxyPassesAnAllowedHostThrough(t *testing.T) {
 	}
 	client := &http.Client{
 		Transport: &http.Transport{Proxy: http.ProxyURL(parsed)},
-		Timeout:   10 * time.Second,
+		Timeout:   testjail.HangLimit,
 	}
 	response, err := client.Get("http://allowed.example.test/page")
 	if err != nil {
@@ -134,7 +136,7 @@ func TestBrowserProxyStopClosesTheListener(t *testing.T) {
 		t.Fatalf("StartBrowserProxy() error = %v", err)
 	}
 	address := strings.TrimPrefix(proxyURL, "http://")
-	if conn, dialErr := net.DialTimeout("tcp", address, 5*time.Second); dialErr != nil {
+	if conn, dialErr := net.DialTimeout("tcp", address, testjail.HangLimit); dialErr != nil {
 		t.Fatalf("proxy did not accept before stop: %v", dialErr)
 	} else if closeErr := conn.Close(); closeErr != nil {
 		t.Fatalf("close probe connection: %v", closeErr)
@@ -161,7 +163,7 @@ func TestBrowserProxyContextCancelStopsIt(t *testing.T) {
 	}
 	address := strings.TrimPrefix(proxyURL, "http://")
 	cancel()
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(testjail.HangLimit)
 	for {
 		conn, dialErr := net.DialTimeout("tcp", address, time.Second)
 		if dialErr != nil {
@@ -184,7 +186,7 @@ func TestBrowserProxyContextCancelStopsIt(t *testing.T) {
 // moment after its final statement.
 func assertGoroutinesSettled(t *testing.T, before int) {
 	t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(testjail.HangLimit)
 	for {
 		now := runtime.NumGoroutine()
 		if now <= before {
@@ -202,7 +204,7 @@ func assertGoroutinesSettled(t *testing.T, before int) {
 // refusal is NAMED rather than merely non-200.
 func proxyConnect(t *testing.T, proxyURL, target string) (int, string) {
 	t.Helper()
-	conn, err := net.DialTimeout("tcp", strings.TrimPrefix(proxyURL, "http://"), 5*time.Second)
+	conn, err := net.DialTimeout("tcp", strings.TrimPrefix(proxyURL, "http://"), testjail.HangLimit)
 	if err != nil {
 		t.Fatalf("dial the proxy: %v", err)
 	}

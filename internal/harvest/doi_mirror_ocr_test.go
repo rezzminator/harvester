@@ -18,6 +18,7 @@ type deadlineOCRConverter struct {
 	wait      bool
 	remaining time.Duration
 	deadline  bool
+	expire    func()
 }
 
 func (c *deadlineOCRConverter) Convert(_ context.Context, _, _ string, _ []byte) (string, error) {
@@ -29,10 +30,28 @@ func (c *deadlineOCRConverter) ConvertOCR(ctx context.Context, _, _ string, _ []
 	deadline, c.deadline = ctx.Deadline()
 	c.remaining = time.Until(deadline)
 	if c.wait {
+		c.expire()
 		<-ctx.Done()
 		return "", fmt.Errorf("OCR worker stopped: %w", ctx.Err())
 	}
 	return "OCR recovered the scanned mirror PDF", nil
+}
+
+// expiringContext is a context whose deadline passes when the test closes done.
+type expiringContext struct {
+	context.Context
+	done chan struct{}
+}
+
+func (c *expiringContext) Done() <-chan struct{} { return c.done }
+
+func (c *expiringContext) Err() error {
+	select {
+	case <-c.done:
+		return context.DeadlineExceeded
+	default:
+		return nil
+	}
 }
 
 // scannedMirrorPDF is a PDF of pages uncompressed page objects; pages 0 is a
@@ -135,8 +154,9 @@ func TestDOIMirrorOCRTimeoutFormula(t *testing.T) {
 func TestDOIMirrorForcedOCRDeadlineIsANamedFailure(t *testing.T) {
 	converter := &deadlineOCRConverter{wait: true}
 	h := doiMirrorOCRHarvester(t, scannedMirrorPDF(4), converter)
-	ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
-	defer cancel()
+	// The deadline passes once the rescue is waiting on the worker, however long the download took.
+	ctx := &expiringContext{Context: context.Background(), done: make(chan struct{})}
+	converter.expire = func() { close(ctx.done) }
 	got := h.fetchDOIMirror(ctx, doiMirrorFixtureDOI, FetchOptions{})
 	if got.ErrorKind != errorKindTimeout {
 		t.Fatalf("OCR deadline hit: kind = %q, want %q; result %#v", got.ErrorKind, errorKindTimeout, got)

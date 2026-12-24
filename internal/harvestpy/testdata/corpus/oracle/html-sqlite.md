@@ -1,7 +1,5 @@
 Small. Fast. Reliable. Choose any three.
 
-Choose any three.
-
 Appropriate Uses For SQLite
 
 SQLite is not directly comparable to client/server SQL database engines such as MySQL, Oracle, PostgreSQL, or SQL Server since SQLite is trying to solve a different problem.

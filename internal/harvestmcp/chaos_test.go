@@ -244,7 +244,7 @@ func TestServiceChaos(t *testing.T) {
 		closeSession()
 	}
 	search.CloseClientConnections()
-	deadline := time.Now().Add(10 * time.Second)
+	deadline := time.Now().Add(testjail.HangLimit)
 	for runtime.NumGoroutine() > baseline && time.Now().Before(deadline) {
 		time.Sleep(10 * time.Millisecond)
 	}
@@ -613,7 +613,7 @@ func waitServiceChaos(t *testing.T, seed uint64, wait *sync.WaitGroup) {
 	}()
 	select {
 	case <-done:
-	case <-time.After(90 * time.Second):
+	case <-time.After(5 * time.Minute):
 		stacks := make([]byte, 1<<20)
 		t.Fatalf("seed %d: the storm never answered every call:\n%s", seed, stacks[:runtime.Stack(stacks, true)])
 	}

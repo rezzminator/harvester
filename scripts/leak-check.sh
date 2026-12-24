@@ -148,7 +148,8 @@ while IFS= read -r term || [[ -n "$term" ]]; do
   terms+=("$term")
 done < "$terms_file"
 if (( ${#ignore_paths[@]} > 0 )); then
-  printf 'leak-check: %d configured path ignore(s) — NOT scanned: %s\n' "${#ignore_paths[@]}" "${ignore_paths[*]}" >&2
+  # The globs come from the private terms file: a public CI log gets their count alone.
+  printf 'leak-check: %d configured path ignore(s) — NOT scanned, listed in the terms file\n' "${#ignore_paths[@]}" >&2
 fi
 
 if (( structural_only )); then

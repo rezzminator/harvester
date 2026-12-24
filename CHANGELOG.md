@@ -2,6 +2,25 @@
 
 Every release of harvester. Versions follow [semantic versioning](https://semver.org); each release is the `main` commit tagged `v<version>`, with a GitHub release.
 
+## [0.7.0] — 2026-12-24
+
+### Added
+
+- `harvester replace-daemon [--json]` hands a running daemon of another build to this binary without cutting a call: those in flight finish on the old daemon, new ones reach the new one. `harvester status --json` carries `executable_sha256`, the hash of the bytes the daemon runs.
+- `HARVESTER_VERIFY_BINARY=1`, for an installer, makes the launcher check a binary already in place against `SHA256SUMS` and replace one that differs.
+
+### Changed
+
+- Current packages: Go 1.27.5 and the newest direct Go dependencies; uv 0.14.0 and Python 3.11.18; docling 2.159.1, trafilatura 2.4.0, patchright 1.64.4 and the rest of both Python locks. A host provisions its conversion environment again on the next `harvester setup`; the Linux x86-64 environment is about 6.8 GB (was 5.8 GB). pymupdf4llm stops at 2.2: 2.3 loses the Markdown layout of more PDF pages. OpenCV stays below 5.1, whose macOS wheels start at macOS 15.
+- The managed SearXNG image is the 2026.12.22 build.
+
+### Fixed
+
+- A converted web page keeps a short line it repeats, such as the sentence a manual puts before each example. A longer sentence repeated word for word appears once.
+- A log row cut short by a crash or a full disk no longer takes the next row with it.
+- A call already on its way to a daemon that is being replaced is answered instead of refused.
+- The test suite no longer fails because the machine is slow.
+
 ## [0.6.0] — 2026-12-22
 
 ### Added

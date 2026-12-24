@@ -4,11 +4,14 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/rezzminator/harvester/internal/testjail"
 )
 
 // ocrRulesProbe drives converter.py's OCR rules under the pinned interpreter
@@ -372,11 +375,24 @@ func TestOCRReadsAScannedLatinPage(t *testing.T) {
 	if python == "" || models == "" {
 		t.Skip("HARVESTPY_CORPUS_PYTHON and HARVESTPY_OCR_MODEL_ROOT are not both set; OCR needs staged models")
 	}
-	script := filepath.Join(t.TempDir(), "converter.py")
-	if err := os.WriteFile(script, ConverterSource(), 0o600); err != nil {
-		t.Fatal(err)
+	// docling's per-page document timeout and the pool's stall window are
+	// product bounds a loaded machine passes, and one page of OCR there can
+	// outlast HangLimit too: both get ten of it.
+	limit := 10 * testjail.HangLimit
+	dir := t.TempDir()
+	script := filepath.Join(dir, "unhurried.py")
+	unhurried := fmt.Sprintf(
+		"import converter\nconverter.ocr_timeout = lambda pages: %d.0\nraise SystemExit(converter.main())\n",
+		int(limit.Seconds()),
+	)
+	for name, body := range map[string][]byte{"converter.py": ConverterSource(), "unhurried.py": []byte(unhurried)} {
+		if err := os.WriteFile(filepath.Join(dir, name), body, 0o600); err != nil {
+			t.Fatal(err)
+		}
 	}
-	converter := NewConverter(Runtime{Python: python, Script: script, ModelRoot: models})
+	converter := NewConverter(Runtime{
+		Python: python, Script: script, ModelRoot: models, Timeout: limit,
+	})
 	t.Cleanup(func() { _ = converter.Close() })
 	path, _ := formatFixture(t, filepath.Join("ocr", "scan_latin.pdf"))
 	result, err := converter.Convert(context.Background(), Request{Path: path, Kind: "pdf"})

@@ -3,19 +3,22 @@ name = "harvester-convert"
 version = "0.1.0"
 requires-python = "==3.11.*"
 dependencies = [
-  "bibtexparser==2.0.1",
-  "docling==2.107.0",
+  "bibtexparser==2.1.0",
+  "docling==2.159.1",
   "legacy-doc==0.2.1",
-  "mammoth==1.12.2",
-  "markitdown==0.1.6",
-  "msoffcrypto-tool==6.0.0",
-  "odfdo==3.26.1",
-  "python-bidi==0.6.11",
-  "pymupdf4llm==1.27.2.3",
-  "striprtf==0.0.33",
-  "trafilatura==2.1.0",
+  "mammoth==1.13.1",
+  "markitdown==0.1.10",
+  "msoffcrypto-tool==6.1.2",
+  "odfdo==3.28.0",
+  "python-bidi==0.6.12",
+  "pymupdf4llm==2.2",
+  "striprtf==0.0.35",
+  "trafilatura==2.4.0",
   "xlrd==2.0.2",
 ]
 
 [tool.uv]
 package = false
+# opencv-python-headless 5.1 ships macOS wheels for 15.0 and later only, which
+# would drop macOS 14.
+constraint-dependencies = ["opencv-python-headless<5.1"]

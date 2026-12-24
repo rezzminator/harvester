@@ -56,7 +56,10 @@ func newGateway(cfg config.Runtime, runtime harvestmcp.Runtime) (*harvestmcp.Rem
 type admission struct {
 	sync.Mutex
 	draining bool
-	active   sync.WaitGroup
+	// handingOff: a successor takes the endpoint; until draining the local calls
+	// already on their way here are still admitted.
+	handingOff bool
+	active     sync.WaitGroup
 }
 
 func (g *admission) handler(next http.Handler) http.Handler {
@@ -67,12 +70,31 @@ func (g *admission) handler(next http.Handler) http.Handler {
 			http.Error(w, "harvester daemon is draining", http.StatusServiceUnavailable)
 			return
 		}
+		if g.handingOff {
+			w.Header().Set("Connection", "close") // the client's next call dials the successor
+		}
 		g.active.Add(1)
 		g.Unlock()
 		defer g.active.Done()
 		next.ServeHTTP(w, r)
 	})
 }
+
+// gatewayHandler is handler refusing from the handoff on: the successor owns the credential state.
+func (g *admission) gatewayHandler(next http.Handler) http.Handler {
+	admitted := g.handler(next)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		g.Lock()
+		handingOff := g.handingOff
+		g.Unlock()
+		if handingOff {
+			http.Error(w, "harvester daemon is draining", http.StatusServiceUnavailable)
+			return
+		}
+		admitted.ServeHTTP(w, r)
+	})
+}
+
 func (g *admission) drain() { g.Lock(); g.draining = true; g.Unlock() }
 
 func (g *admission) wait(ctx context.Context) error {
@@ -123,6 +145,9 @@ func Serve(ctx context.Context, runtime config.Runtime) error {
 	return serve(ctx, runtime, drainTimeout, handoffTimeout, nil)
 }
 
+// successorWaiting runs after a successor probed a healthy draining daemon; a test observes it.
+var successorWaiting = func() {}
+
 // serve runs the daemon until ctx ends or a /stop asks it to. A stop in mode shutdown (harvester stop)
 // drains admitted calls for drainWindow while keeping the socket and the lock. Any other stop is a
 // replacement's handoff: the socket and the lock pass to the successor at once, and the admitted calls
@@ -130,6 +155,12 @@ func Serve(ctx context.Context, runtime config.Runtime) error {
 func serve(ctx context.Context, runtime config.Runtime, drainWindow, handoffWindow time.Duration, admittedHandler http.Handler) (returnErr error) {
 	if runtime.Version == "" {
 		runtime.Version = "dev"
+	}
+	// Hashed before the lock and the socket: a published socket answers at once.
+	executableSHA256, err := executableDigest()
+	if err != nil {
+		// Replace then takes this daemon for another build.
+		obs.Logger(ctx).Warn("harvester daemon cannot hash its executable", obs.FieldErr, err.Error())
 	}
 	lock, held, err := acquire(runtime)
 	if err != nil {
@@ -158,6 +189,9 @@ func serve(ctx context.Context, runtime config.Runtime, drainWindow, handoffWind
 			}
 			if held {
 				break
+			}
+			if err == nil {
+				successorWaiting()
 			}
 			timer := time.NewTimer(25 * time.Millisecond)
 			select {
@@ -243,7 +277,6 @@ func serve(ctx context.Context, runtime config.Runtime, drainWindow, handoffWind
 	}
 	defer func() { returnErr = errors.Join(returnErr, closeResources()) }()
 	gate := &admission{}
-	handoff := false // set with the first accepted /stop, under the gate's lock
 	stop := make(chan struct{})
 	var stopOnce sync.Once
 	requestDrain := func() { gate.drain(); stopOnce.Do(func() { close(stop) }) }
@@ -280,7 +313,7 @@ func serve(ctx context.Context, runtime config.Runtime, drainWindow, handoffWind
 		staleFailing.Store(false)
 		return latest != digest
 	}
-	status := StatusInfo{Service: serviceMarker, PID: os.Getpid(), Version: runtime.Version, Started: time.Now().UTC(), Endpoint: socket, Gateway: runtime.Config.Harvester.External.Enabled, ConfigPath: runtime.Config.Path, ConfigDigest: digest}
+	status := StatusInfo{Service: serviceMarker, PID: os.Getpid(), Version: runtime.Version, Started: time.Now().UTC(), Endpoint: socket, Gateway: runtime.Config.Harvester.External.Enabled, ConfigPath: runtime.Config.Path, ConfigDigest: digest, ExecutableSHA256: executableSHA256}
 	mux := http.NewServeMux()
 	mux.HandleFunc("/healthz", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet {
@@ -292,7 +325,7 @@ func serve(ctx context.Context, runtime config.Runtime, drainWindow, handoffWind
 		snapshot := status
 		snapshot.Stale = isStale
 		snapshot.UptimeSeconds = time.Since(status.Started).Seconds()
-		snapshot.Draining = gate.draining
+		snapshot.Draining = gate.draining || gate.handingOff
 		gate.Unlock()
 		w.Header().Set("Content-Type", "application/json")
 		if err := json.NewEncoder(w).Encode(snapshot); err != nil {
@@ -320,10 +353,11 @@ func serve(ctx context.Context, runtime config.Runtime, drainWindow, handoffWind
 			http.Error(w, "daemon instance changed before drain", http.StatusConflict)
 			return
 		}
-		if !gate.draining {
-			handoff = mode != stopShutdown
+		if mode != stopShutdown && !gate.draining {
+			gate.handingOff = true
+		} else if !gate.handingOff {
+			gate.draining = true
 		}
-		gate.draining = true
 		gate.Unlock()
 		stopOnce.Do(func() { close(stop) })
 		w.WriteHeader(http.StatusAccepted)
@@ -352,7 +386,7 @@ func serve(ctx context.Context, runtime config.Runtime, drainWindow, handoffWind
 			return fmt.Errorf("listen external gateway %s: %w", server.Addr, err)
 		}
 		server.BaseContext = baseContext
-		server.Handler = gate.handler(server.Handler)
+		server.Handler = gate.gatewayHandler(server.Handler)
 		servers = append(servers, server)
 		listeners = append(listeners, external)
 	}
@@ -366,19 +400,39 @@ func serve(ctx context.Context, runtime config.Runtime, drainWindow, handoffWind
 	case <-ctx.Done():
 	case <-stop:
 		gate.Lock()
-		handingOff = handoff
+		handingOff = gate.handingOff
 		gate.Unlock()
 	case serveErr = <-done:
 	}
 	if errors.Is(serveErr, http.ErrServerClosed) {
 		serveErr = nil
 	}
-	requestDrain()
 	window := drainWindow
 	if handingOff {
 		window = handoffWindow
-		// Stop accepting, then give the endpoint up: the successor takes the lock and binds the socket
-		// while the admitted calls finish on their open connections, each closed once it answers.
+		// Give the endpoint up: the gateway's port, the socket's path and the lock, so the successor takes
+		// over at once. The successor loads the gateway's credential state when it takes the lock: no write
+		// of this daemon's may land after that, or one would erase the other's clients and refresh tokens.
+		for _, listener := range listeners[1:] {
+			if err := listener.Close(); err != nil && !errors.Is(err, net.ErrClosed) {
+				serveErr = errors.Join(serveErr, fmt.Errorf("close daemon listener for handoff: %w", err))
+			}
+		}
+		gateway.HandOff()
+		serveErr = errors.Join(serveErr, removeSocket(), releaseLock())
+		obs.Logger(ctx).Info("harvester daemon handed off to its successor; finishing admitted calls", "window", window.String())
+		// The unlinked socket still answers what was already sent or dialled to it: refusing those calls
+		// failed every one that met the handoff.
+		arriving := time.NewTimer(min(handoffGrace, window))
+		select {
+		case <-ctx.Done():
+		case <-arriving.C:
+		}
+		arriving.Stop()
+	}
+	requestDrain()
+	if handingOff {
+		// Stop accepting; the admitted calls finish on their open connections, each closed once it answers.
 		for _, server := range servers {
 			server.SetKeepAlivesEnabled(false)
 		}
@@ -392,11 +446,6 @@ func serve(ctx context.Context, runtime config.Runtime, drainWindow, handoffWind
 				serveErr = errors.Join(serveErr, err)
 			}
 		}
-		// The successor loads the gateway's credential state when it takes the lock: no write of this
-		// daemon's may land after that, or one would erase the other's clients and refresh tokens.
-		gateway.HandOff()
-		serveErr = errors.Join(serveErr, removeSocket(), releaseLock())
-		obs.Logger(ctx).Info("harvester daemon handed off to its successor; finishing admitted calls", "window", window.String())
 	}
 	markUnsafe := func(cleanupErr error) {
 		ownership := "retaining daemon ownership"
@@ -434,7 +483,7 @@ func serve(ctx context.Context, runtime config.Runtime, drainWindow, handoffWind
 		markUnsafe(fmt.Errorf("close owned worker resources: %w", cleanup.Err()))
 		serveErr = errors.Join(serveErr, <-resourcesDone)
 	}
-	shutdown, cancel := context.WithTimeout(context.Background(), drainWindow)
+	shutdown, cancel := context.WithTimeout(context.Background(), max(drainWindow, cleanupTimeout))
 	defer cancel()
 	for _, server := range servers {
 		if err := server.Shutdown(shutdown); err != nil {

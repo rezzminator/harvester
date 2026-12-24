@@ -324,7 +324,7 @@ func TestCLIStopsOnTerminationWhileAskIsRunning(t *testing.T) {
 	})
 	ticker := time.NewTicker(10 * time.Millisecond)
 	defer ticker.Stop()
-	deadline := time.NewTimer(5 * time.Second)
+	deadline := time.NewTimer(testjail.HangLimit)
 	defer deadline.Stop()
 	for enginePID == 0 {
 		raw, err := os.ReadFile(pidPath)
@@ -351,7 +351,7 @@ func TestCLIStopsOnTerminationWhileAskIsRunning(t *testing.T) {
 		if err == nil {
 			t.Fatal("CLI swallowed termination")
 		}
-	case <-time.After(time.Second):
+	case <-time.After(testjail.HangLimit):
 		_ = command.Process.Kill()
 		<-done
 		t.Fatal("CLI ignored SIGTERM while its ask engine was running")
@@ -372,7 +372,7 @@ func TestServeWithoutExternalKeepsDaemonUntilCancelled(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	done := make(chan int, 1)
 	go func() { done <- run(ctx, []string{"serve"}, strings.NewReader(""), &stdout, &stderr) }()
-	timer := time.NewTimer(2 * time.Second)
+	timer := time.NewTimer(testjail.HangLimit)
 	defer timer.Stop()
 	ticker := time.NewTicker(10 * time.Millisecond)
 	defer ticker.Stop()

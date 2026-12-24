@@ -5,6 +5,8 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/rezzminator/harvester/internal/testjail"
 )
 
 var officeWord = regexp.MustCompile(`[\p{L}\p{N}]+`)
@@ -94,7 +96,7 @@ func TestOfficeFormatsNameWhatTheyCannotRead(t *testing.T) {
 		return converter.Convert(context.Background(), Request{Path: path, Kind: kind})
 	}
 	t.Run("padded ods is clamped", func(t *testing.T) {
-		ctx, cancel := context.WithTimeout(context.Background(), 60e9)
+		ctx, cancel := context.WithTimeout(context.Background(), testjail.HangLimit)
 		defer cancel()
 		path, _ := formatFixture(t, "office/fdo67682-2.ods")
 		got, err := converter.Convert(ctx, Request{Path: path, Kind: "ods"})

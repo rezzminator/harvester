@@ -98,7 +98,7 @@ For the purposes of this specification the following definitions apply.
 - hybrid log-gamma (HLG)
 - [transfer function](#dfn-transfer-function) defined in [[ITU-R-BT.2100](#bib-itu-r-bt.2100)] Table 5. (A relative scene-referred system.)
 - full-range image
-- image where reference black and white correspond, respectively, to sample values `0` and `2`.bit depth- 1
+- image where reference black and white correspond, respectively, to sample values `0` and `2bit depth - 1`.
 - image data
 - 1-dimensional array of [scanlines](#dfn-scanline) within an image.
 - interlaced PNG image
@@ -183,7 +183,7 @@ The [static image](#dfn-static-image), and each individual frame of an [animated
 This specification specifies the PNG datastream, and places some requirements on PNG encoders, which generate PNG datastreams, PNG decoders, which interpret PNG datastreams, and [PNG editors](#dfn-png-editor), which transform one PNG datastream into another. It does not specify the interface between an application and either a PNG encoder, decoder, or editor. The precise form in which an image is presented to an encoder or delivered by a decoder is not specified. Four kinds of image are distinguished.
 
 - Source image
-- The *source image*is the image presented to a PNG encoder.
+- The *source image* is the image presented to a PNG encoder.
 - Reference image
 - The [reference image](#3referenceImage), which only exists conceptually, is a rectangular array of rectangular pixels, all having the same width and height, and all containing the same number of unsigned integer samples, either three (red, green, blue) or four (red, green, blue, alpha). The array of all samples of a particular kind (red, green, blue, or alpha) is called a channel. Each channel has a sample depth in the range 1 to 16, which is the number of bits used by every sample in the channel. Different channels may have different sample depths. The red, green, and blue samples determine the intensities of the red, green, and blue components of the pixel's color; if they are all zero, the pixel is black, and if they all have their maximum values (2^sampledepth-1), the pixel is white. The alpha sample determines a pixel's degree of opacity, where zero means fully transparent and the maximum value means fully opaque. In a three-channel reference image all pixels are fully opaque. (It is also possible for a four-channel reference image to have all pixels fully opaque; the difference is that the latter has a specific alpha sample depth, whereas the former does not.) Each horizontal row of pixels is called a scanline. Pixels are ordered from left to right within each scanline, and scanlines are ordered from top to bottom. Every reference image can be represented exactly by a [PNG datastream](#3PNGdatastream) and every [PNG datastream](#3PNGdatastream) can be converted into a reference image. A PNG encoder may transform the source image directly into a PNG image, but conceptually it first transforms the source image into a reference image, then transforms the reference image into a PNG image. Depending on the type of source image, the transformation from the source image to a reference image may require the loss of information. That transformation is beyond the scope of this International Standard. The reference image, however, can always be recovered exactly from a PNG datastream.
 - PNG image
@@ -206,8 +206,9 @@ For high-end applications the first two methods provides the most flexibility an
 
 [Table 1](#color-chunk-precendence) is a list of chunk types that provide color space information, each with an associated Priority number. If a single image contains more than one of these chunk types, the chunk with the lowest Priority number should take precedence and any higher-numbered chunk types should be ignored.
 
-| Chunk Type | Priority |
+| Table 1 Color Chunk Priority |  |
 |---|---|
+| Chunk Type | Priority |
 | [cICP](#cICP-chunk) | 1 |
 | [iCCP](#11iCCP) | 2 |
 | [sRGB](#11sRGB) | 3 |
@@ -287,8 +288,9 @@ Chunking provides a convenient breakdown of the compressed datastream into manag
 
 Ancillary information may be associated with an image. Decoders may ignore all or some of the ancillary information. The types of ancillary information provided are described in [Table 2](#table41).
 
-| Type of information | Description |
+| Table 2 Types of ancillary information |  |
 |---|---|
+| Type of information | Description |
 | Animation information | An animated image, defined as a series of frames with associated timing, position and handling information, to be displayed if the viewer is capable of doing so. For other cases such as printers, the [static image](#dfn-static-image) will be displayed instead. |
 | Background color | Solid background color to be used when presenting the image if no better option is available. |
 | Coding-independent code points | Identifies the color space by enumerating metadata such as the [transfer function](#dfn-transfer-function) and color primaries. Originally for [SDR](#dfn-sdr) and [HDR](#dfn-hdr) video, also used for still and animated images. |
@@ -348,8 +350,9 @@ The first [fcTL](#fcTL-chunk) chunk shall contain sequence number 0, and the seq
 
 The tables below illustrate the use of sequence numbers for images with more than one frame, and more than one [fdAT](#fdAT-chunk) chunk for the second frame. ([IHDR](#11IHDR) and [IEND](#11IEND) chunks omitted in these tables, for clarity).
 
-| Sequence number | Chunk |
+| Table 3 If the static image is also the first frame |  |
 |---|---|
+| Sequence number | Chunk |
 | (none) | [acTL](#acTL-chunk) |
 | 0 | [fcTL](#fcTL-chunk) first frame |
 | (none) | [IDAT](#11IDAT) first frame / static image |
@@ -357,8 +360,9 @@ The tables below illustrate the use of sequence numbers for images with more tha
 | 2 | first [fdAT](#fdAT-chunk) for second frame |
 | 3 | second [fdAT](#fdAT-chunk) for second frame |
 
-| Sequence number | Chunk |
+| Table 4 If the static image is not part of the animation |  |
 |---|---|
+| Sequence number | Chunk |
 | (none) | [acTL](#acTL-chunk) |
 | (none) | [IDAT](#11IDAT) static image |
 | 0 | [fcTL](#fcTL-chunk) first frame |
@@ -407,12 +411,13 @@ This signature differentiates a PNG datastream from other types of [datastream](
 
 Each chunk consists of three or four fields (see [Figure 10](#figure411)). The meaning of the fields is described in [Table 5](#table51). The chunk data field may be empty.
 
-| Name | Description |
+| Table 5 Chunk fields |  |
 |---|---|
-| Length | A [PNG four-byte unsigned integer](#dfn-png-four-byte-unsigned-integer) giving the number of bytes in the chunk's data field. The length counts only the data field, not itself, the chunk type, or the CRC. Zero is a valid length. Although encoders and decoders should treat the length as unsigned, its value shall not exceed 231-1 bytes. |
+| Name | Description |
+| Length | A [PNG four-byte unsigned integer](#dfn-png-four-byte-unsigned-integer) giving the number of bytes in the chunk's data field. The length counts **only** the data field, **not** itself, the chunk type, or the CRC. Zero is a valid length. Although encoders and decoders should treat the length as unsigned, its value shall not exceed 231-1 bytes. |
 | Chunk Type | A sequence of four bytes defining the chunk type. Each byte of a chunk type is restricted to the hexadecimal values 41 to 5A and 61 to 7A. These correspond to the uppercase and lowercase ISO 646 [[ISO646](#bib-iso646)] letters (`A`-`Z` and `a`-`z`) respectively for convenience in description and examination of PNG datastreams. Encoders and decoders shall treat the chunk types as fixed binary values, not character strings. For example, it would not be correct to represent the chunk type [IDAT](#11IDAT) by the equivalents of those letters in the UCS 2 character set. Additional naming conventions for chunk types are discussed in [5.4 Chunk naming conventions](#5Chunk-naming-conventions). |
 | Chunk Data | The data bytes appropriate to the chunk type, if any. This field can be of zero length. |
-| CRC | A four-byte CRC calculated on the preceding bytes in the chunk, including the chunk type field and chunk data fields, but not including the length field. The CRC can be used to check for corruption of the data. The CRC is always present, even for chunks containing no data. See [5.5 CRC algorithm](#5CRC-algorithm). |
+| CRC | A four-byte CRC calculated on the preceding bytes in the chunk, including the chunk type field and chunk data fields, but **not** including the length field. The CRC can be used to check for corruption of the data. The CRC is always present, even for chunks containing no data. See [5.5 CRC algorithm](#5CRC-algorithm). |
 
 The chunk data length may be any number of bytes up to the maximum; therefore, implementors cannot assume that chunks are aligned on any boundaries larger than bytes.
 
@@ -426,8 +431,9 @@ The property bits are an inherent part of the chunk type, and hence are fixed fo
 
 The semantics of the property bits are defined in [Table 6](#table52).
 
-| Name & location | Definition | Description |
+| Table 6 Semantics of property bits |  |  |
 |---|---|---|
+| Name & location | Definition | Description |
 | Ancillary bit: first byte | 0 (uppercase) = critical, 1 (lowercase) = ancillary. | Critical chunks are necessary for successful display of the contents of the datastream, for example the image header chunk ([IHDR](#11IHDR)). A decoder trying to extract the image, upon encountering an unknown chunk type in which the ancillary bit is 0, shall indicate to the user that the image contains information it cannot safely interpret. Ancillary chunks are not strictly necessary in order to meaningfully display the contents of the datastream, for example the time chunk ( [tIME](#11tIME)). A decoder encountering an unknown chunk type in which the ancillary bit is 1 can safely ignore the chunk and proceed to display the image. |
 | Private bit: second byte | 0 (uppercase) = public, 1 (lowercase) = private. | Public chunks are reserved for definition by the W3C. The definition of private chunks is specified at [12.10.1 Use of private chunks](#12Use-of-private-chunks). The names of private chunks have a lowercase second letter, while the names of public chunks have uppercase second letters. |
 | Reserved bit: third byte | 0 (uppercase) in this version of PNG. If the reserved bit is 1, the datastream does not conform to this version of PNG. | The significance of the case of the third letter of the chunk name is reserved for possible future extension. In this International Standard, all chunk names shall have uppercase third letters. |
@@ -456,8 +462,9 @@ Practical calculation of the CRC often employs a precalculated table to accelera
 
 The constraints on the positioning of the individual chunks are listed in [Table 7](#table53) and illustrated diagrammatically for static images in [Figure 11](#lattice-diagram-with-plte) and [Figure 12](#lattice-diagram-without-plte), for animated images where the static image forms the first frame in [Figure 13](#lattice-apng-static-with-plte) and [Figure 14](#lattice-apng-static-without-plte), and for animated images where the static image is not part of the animation in [Figure 15](#lattice-apng-nostatic-with-plte) and [Figure 16](#lattice-apng-nostatic-without-plte). These lattice diagrams represent the constraints on positioning imposed by this specification. The lines in the diagrams define partial ordering relationships. Chunks higher up shall appear before chunks lower down. Chunks which are horizontally aligned and appear between two other chunk types (higher and lower than the horizontally aligned chunks) may appear in any order between the two higher and lower chunk types to which they are connected. The superscript associated with the chunk type is defined in [Table 8](#table54). It indicates whether the chunk is mandatory, optional, or may appear more than once. A vertical bar between two chunk types indicates alternatives.
 
-| Critical chunks (shall appear in this order, except PLTE is optional) |  |  |
+| Table 7 Chunk ordering rules |  |  |
 |---|---|---|
+| Critical chunks (shall appear in this order, except PLTE is optional) |  |  |
 | Chunk name | Multiple allowed | Ordering constraints |
 | [IHDR](#11IHDR) | No | Shall be first |
 | [PLTE](#11PLTE) | No | Before first [IDAT](#11IDAT) |
@@ -487,8 +494,9 @@ The constraints on the positioning of the individual chunks are listed in [Table
 | [tEXt](#11tEXt) | Yes | None |
 | [zTXt](#11zTXt) | Yes | None |
 
-| Symbol | Meaning |
+| Table 8 Meaning of symbols used in lattice diagrams |  |
 |---|---|
+| Symbol | Meaning |
 | + | One or more |
 | 1 | Only one |
 | ? | Zero or one |
@@ -496,8 +504,6 @@ The constraints on the positioning of the individual chunks are listed in [Table
 | \| | Alternative |
 
 All chunks, private and public, *SHOULD* be listed at [[PNG-EXTENSIONS](#bib-png-extensions)].
-
-Public chunks are reserved for definition by the W3C.
 
 Public chunks are intended for broad use consistent with the philosophy of PNG.
 
@@ -535,8 +541,9 @@ These [private field values](#dfn-private-field-values) are neither defined nor 
 
 As explained in [4.5 PNG image](#4Concepts.PNGImage) there are five types of PNG image. Corresponding to each type is a [color type](#3colourType), which is the sum of the following values: 1 (palette used), 2 ([truecolor](#3truecolour) used) and 4 (alpha used). [greyscale](#dfn-greyscale) and [truecolor](#3truecolour) images may have an explicit alpha channel. The PNG image types and corresponding [color types](#3colourType) are listed in [Table 9](#table6.1).
 
-| PNG image type | Color type |
+| Table 9 PNG image types and color types |  |
 |---|---|
+| PNG image type | Color type |
 | Greyscale | 0 |
 | Truecolor | 2 |
 | Indexed-color | 3 |
@@ -623,12 +630,13 @@ Filters are applied to **bytes**, not to pixels, regardless of the bit depth or 
 
 Filters may use the original values of the following bytes to generate the new byte value:
 
-| Name | Definition |
+| Table 10 Named filter bytes |  |
 |---|---|
-| x | the byte being filtered; |
-| a | the byte corresponding to x in the pixel immediately before the pixel containing x (or the byte immediately before x, when the bit depth is less than 8); |
-| b | the byte corresponding to x in the previous scanline; |
-| c | the byte corresponding to b in the pixel immediately before the pixel containing b (or the byte immediately before b, when the bit depth is less than 8). |
+| Name | Definition |
+| `x` | the byte being filtered; |
+| `a` | the byte corresponding to x in the pixel immediately before the pixel containing x (or the byte immediately before x, when the bit depth is less than 8); |
+| `b` | the byte corresponding to x in the previous scanline; |
+| `c` | the byte corresponding to b in the pixel immediately before the pixel containing b (or the byte immediately before b, when the bit depth is less than 8). |
 
 [Figure 19](#filter-byte-positions) shows the relative positions of the bytes *x*, *a*, *b*, and *c*.
 
@@ -636,8 +644,9 @@ Filters may use the original values of the following bytes to generate the new b
 
 [Filter method](#3filter) 0 specifies exactly this set of five filter types and this shall not be extended. This ensures that decoders need not decompress the data to determine whether it contains unsupported filter types: it is sufficient to check the [filter method](#3filter) in [11.2.1 IHDR Image header](#11IHDR).
 
-| Type | Name | Filter Function | Reconstruction Function |
+| Table 11 Filter types |  |  |  |
 |---|---|---|---|
+| Type | Name | Filter Function | Reconstruction Function |
 | 0 | None | `Filt(x) = Orig(x)` | `Recon(x) = Filt(x)` |
 | 1 | Sub | `Filt(x) = Orig(x) - Orig(a)` | `Recon(x) = Filt(x) + Recon(a)` |
 | 2 | Up | `Filt(x) = Orig(x) - Orig(b)` | `Recon(x) = Filt(x) + Recon(b)` |
@@ -734,8 +743,9 @@ Bit depth is a single-byte integer giving the number of bits per sample or per p
 
 Bit depth restrictions for each [color type](#3colourType) are imposed to simplify implementations and to prohibit combinations that do not compress well. The allowed combinations are defined in [Table 12](#table111).
 
-| PNG image type | Color type | Allowed bit depths | Interpretation |
+| Table 12 Allowed combinations of color type and bit depth |  |  |  |
 |---|---|---|---|
+| PNG image type | Color type | Allowed bit depths | Interpretation |
 | Greyscale | 0 | 1, 2, 4, 8, 16 | Each pixel is a greyscale sample |
 | Truecolor | 2 | 8, 16 | Each pixel is an R,G,B triple |
 | Indexed-color | 3 | 1, 2, 4, 8 | Each pixel is a palette index; a [PLTE](#11PLTE) chunk shall appear. |
@@ -749,8 +759,6 @@ Compression method is a single-byte integer that indicates the method used to co
 Filter method is a single-byte integer that indicates the preprocessing method applied to the [image data](#dfn-image-data) before compression. Only [filter method](#3filter) 0 (adaptive filtering with five basic filter types) is defined in this specification. See [9. Filtering](#9Filters) for details.
 
 Interlace method is a single-byte integer that indicates the transmission order of the [image data](#dfn-image-data). Two values are defined in this specification: 0 (no interlace) or 1 (Adam7 interlace). See [8. Interlacing and pass extraction](#8Interlace) for details.
-
-The four-byte chunk type field contains the hexadecimal values
 
 ```
 50 4C 54 45
@@ -776,8 +784,6 @@ Note that the palette uses 8 bits (1 byte) per sample regardless of the image bi
 
 There is no requirement that the palette entries all be used by the image, nor that they all be different.
 
-The four-byte chunk type field contains the hexadecimal values
-
 ```
 49 44 41 54
 ```
@@ -788,8 +794,6 @@ There may be multiple IDAT chunks; if so, they shall appear consecutively with n
 
 Some images have unused trailing bytes at the end of the final IDAT chunk. This could happen when an entire buffer is stored rather than just the portion of the buffer which is used. This is undesirable. Preferably, an encoder would not include these unused bytes. If it must, setting the bytes to zero will prevent accidental data sharing. A decoder should ignore these trailing bytes.
 
-The four-byte chunk type field contains the hexadecimal values
-
 ```
 49 45 4E 44
 ```
@@ -797,8 +801,6 @@ The four-byte chunk type field contains the hexadecimal values
 The IEND chunk marks the end of the PNG datastream. The chunk's data field is empty.
 
 The ancillary chunks defined in this specification are listed in the order in [4.8.2 Chunk types](#4Concepts.FormatTypes). This is not the order in which they appear in a PNG datastream. Ancillary chunks may be ignored by a decoder. For each ancillary chunk, the actions described are under the assumption that the decoder is not ignoring the chunk.
-
-The four-byte chunk type field contains the hexadecimal values
 
 ```
 74 52 4E 53
@@ -828,8 +830,6 @@ Note
 
 NOTE For 16-bit [greyscale](#dfn-greyscale) or [truecolor](#3truecolour) data, as described in [13.12 Sample depth rescaling](#13Sample-depth-rescaling), only [pixels matching the entire 16-bit values](#tRNS-compare-exactly) in tRNS chunks are transparent. Decoders have to postpone any sample depth rescaling until after the pixels have been tested for transparency.
 
-The four-byte chunk type field contains the hexadecimal values
-
 ```
 63 48 52 4D
 ```
@@ -838,8 +838,9 @@ The cHRM chunk may be used to specify the 1931 CIE *x,y* chromaticities of the r
 
 The cHRM chunk contains:
 
-| Name | Size |
+| Table 13 cHRM chunk components |  |
 |---|---|
+| Name | Size |
 | White point x | 4 bytes |
 | White point y | 4 bytes |
 | Red x | 4 bytes |
@@ -856,8 +857,6 @@ A value of 0.3127 would be stored as the integer 31270.
 The cHRM chunk is allowed in all PNG datastreams, although it is of little value for [greyscale](#dfn-greyscale) images.
 
 This chunk is ignored unless it is the [highest-precedence color chunk](#color-chunk-precendence) understood by the decoder.
-
-The four-byte chunk type field contains the hexadecimal values
 
 ```
 67 41 4D 41
@@ -879,10 +878,6 @@ A [gamma value](#dfn-gamma-value) of 1/2.2 would be stored as the integer 45455.
 
 See [12.1 Encoder gamma handling](#12Encoder-gamma-handling) and [13.13 Decoder gamma handling](#13Decoder-gamma-handling) for more information.
 
-This chunk is ignored unless it is the [highest-precedence color chunk](#color-chunk-precendence) understood by the decoder.
-
-The four-byte chunk type field contains the hexadecimal values
-
 ```
 69 43 43 50
 ```
@@ -900,11 +895,7 @@ The profile name may be any convenient name for referring to the profile. It is 
 
 If the iCCP chunk is present, the image samples conform to the color space represented by the embedded ICC profile as defined by the International Color Consortium [[ICC](#bib-icc)][[ISO_15076-1](#bib-iso_15076-1)]. The color space of the ICC profile shall be an RGB color space for color images ([color types](#3colourType) 2, 3, and 6), or a greyscale color space for [greyscale](#dfn-greyscale) images ([color types](#3colourType) 0 and 4). A PNG encoder that writes the iCCP chunk is encouraged to also write [gAMA](#11gAMA) and [cHRM](#11cHRM) chunks that approximate the ICC profile, to provide compatibility with applications that do not use the iCCP chunk.
 
-This chunk is ignored unless it is the [highest-precedence color chunk](#color-chunk-precendence) understood by the decoder.
-
 Unless a [cICP](#cICP-chunk) chunk exists, a PNG datastream should contain at most one embedded profile, whether specified explicitly with an iCCP or implicitly with an [sRGB](#srgb-standard-colour-space) chunk.
-
-The four-byte chunk type field contains the hexadecimal values
 
 ```
 73 42 49 54
@@ -914,8 +905,9 @@ To simplify decoders, PNG specifies that only certain sample depths may be used,
 
 The sBIT chunk contains:
 
-| Color type 0 |  |
+| Table 14 sBIT chunk contents |  |
 |---|---|
+| Color type 0 |  |
 | significant greyscale bits | 1 byte |
 | Color types 2 and 3 |  |
 | significant red bits | 1 byte |
@@ -932,8 +924,6 @@ The sBIT chunk contains:
 
 Each depth specified in sBIT shall be greater than zero and less than or equal to the sample depth (which is 8 for [indexed-color](#3indexedColour) images, and the bit depth given in [IHDR](#11IHDR) for other [color types](#3colourType)). Note that sBIT does not provide a sample depth for the alpha channel that is implied by a [tRNS](#11tRNS) chunk; in that case, all of the sample bits of the alpha channel are to be treated as significant. If the sBIT chunk is not present, then all of the sample bits of all channels are to be treated as significant.
 
-The four-byte chunk type field contains the hexadecimal values
-
 ```
 73 52 47 42
 ```
@@ -942,14 +932,16 @@ If the sRGB chunk is present, the image samples conform to the sRGB color space 
 
 The sRGB chunk contains:
 
-| Name | Size |
+| Table 15 sRGB chunk contents |  |
 |---|---|
+| Name | Size |
 | Rendering intent | 1 byte |
 
 The following values are defined for rendering intent:
 
-| Value | Name | Description |
+| Table 16 Rendering intent values |  |  |
 |---|---|---|
+| Value | Name | Description |
 | 0 | Perceptual | for images preferring good adaptation to the output device gamut at the expense of colorimetric accuracy, such as photographs. |
 | 1 | Relative colorimetric | for images requiring color appearance matching (relative to the output device [white point](#dfn-white-point)), such as logos. |
 | 2 | Saturation | for images preferring preservation of saturation at the expense of hue and lightness, such as charts and graphs. |
@@ -957,8 +949,9 @@ The following values are defined for rendering intent:
 
 It is recommended that a PNG encoder that writes the sRGB chunk also write a [gAMA](#11gAMA) chunk (and optionally a [cHRM](#11cHRM) chunk) for compatibility with decoders that do not use the sRGB chunk. Only the following values shall be used.
 
-| gAMA |  |
+| Table 17 gAMA and cHRM values for sRGB |  |
 |---|---|
+| gAMA |  |
 | Gamma | 45455 |
 | cHRM |  |
 | White point x | 31270 |
@@ -970,11 +963,7 @@ It is recommended that a PNG encoder that writes the sRGB chunk also write a [gA
 | Blue x | 15000 |
 | Blue y | 6000 |
 
-This chunk is ignored unless it is the [highest-precedence color chunk](#color-chunk-precendence) understood by the decoder.
-
 It is recommended that the [sRGB](#11sRGB) and [iCCP](#11iCCP) chunks do not appear simultaneously in a PNG datastream.
-
-The four-byte chunk type field contains the hexadecimal values
 
 ```
 63 49 43 50
@@ -986,8 +975,9 @@ The cICP chunk consists of four 1-byte unsigned integers to identify the charact
 
 The following specifies the syntax of the cICP chunk:
 
-| Name | Size |
+| Table 18 cICP chunk components |  |
 |---|---|
+| Name | Size |
 | Color Primaries | 1 byte |
 | Transfer Function | 1 byte |
 | Matrix Coefficients | 1 byte |
@@ -1043,8 +1033,6 @@ cICP chunk field values for a [full-range image](#dfn-full-range-image) that use
 
 (Four 1-byte unsigned integers, in hexadecimal)
 
-The four-byte chunk type field contains the hexadecimal values
-
 ```
 6D 44 43 56
 ```
@@ -1065,10 +1053,11 @@ Note
 
 The following specifies the syntax of the mDCV chunk:
 
-| Name | Size | Divisor value |
+| Table 19 mDCV chunk components |  |  |
 |---|---|---|
-| Mastering display color primary chromaticities (CIE 1931 x,y of R,G,B ) | 12 bytes | 0.00002 |
-| Mastering display white point chromaticity (CIE 1931 x,y) | 4 bytes | 0.00002 |
+| Name | Size | Divisor value |
+| Mastering display color primary chromaticities (CIE 1931 *x,y* of R,G,B ) | 12 bytes | 0.00002 |
+| Mastering display white point chromaticity (CIE 1931 *x,y*) | 4 bytes | 0.00002 |
 | Mastering display maximum luminance (measured in cd/m2) | 4 bytes | 0.0001 |
 | Mastering display minimum luminance (measured in cd/m2) | 4 bytes | 0.0001 |
 
@@ -1089,8 +1078,8 @@ Example mDCV chunk mastering display color primaries for [HDR](#dfn-hdr) [[ITU-R
 | Name | Actual values | Stored Decimal values | Stored Hexadecimal values |
 |---|---|---|---|
 | Color primaries specified in [[ITU-R-BT.2020](#bib-itu-r-bt.2020)] | (0.708, 0.292) | { 35400, 14600 } | { 8A 48, 39 08 } |
-| (0.170, 0.797) | { 8500, 39850 } | { 21 34, 9B AA } |  |
-| (0.131, 0.046) | { 6550, 2300 } | { 19 96, 08 FC } |  |
+|  | (0.170, 0.797) | { 8500, 39850 } | { 21 34, 9B AA } |
+|  | (0.131, 0.046) | { 6550, 2300 } | { 19 96, 08 FC } |
 
 Example mDCV chunk mastering display white point for [HDR](#dfn-hdr) [[ITU-R-BT.2100](#bib-itu-r-bt.2100)]:
 
@@ -1117,8 +1106,8 @@ Example mDCV chunk mastering display color primaries for [[Display-P3](#bib-disp
 | Name | Actual values | Stored Decimal values | Stored Hexadecimal values |
 |---|---|---|---|
 | Color primaries specified in [[Display-P3](#bib-display-p3)] | (0.68, 0.32) | { 34000, 16000 } | { 84 D0, 3E 80 } |
-| (0.265, 0.69) | { 13520, 34500 } | { 34 D0, 86 C4 } |  |
-| (0.15, 0.06) | { 7500, 3000 } | { 1D 4C, 0B B8 } |  |
+|  | (0.265, 0.69) | { 13520, 34500 } | { 34 D0, 86 C4 } |
+|  | (0.15, 0.06) | { 7500, 3000 } | { 1D 4C, 0B B8 } |
 
 Example mDCV chunk mastering display white point for [[Display-P3](#bib-display-p3)]:
 
@@ -1137,8 +1126,6 @@ Example mDCV chunk mastering display minimum luminance for [[Display-P3](#bib-di
 | Actual value | Stored Decimal values | Stored Hexadecimal values |
 |---|---|---|
 | 0.05 cd/m2 | 500 | 00 00 01 F4 |
-
-The four-byte chunk type field contains the hexadecimal values
 
 ```
 63 4C 4C 49
@@ -1176,8 +1163,9 @@ An example where this will not be calculable is when creating a live animated PN
 
 The following specifies the syntax of the cLLI chunk:
 
-| Name | Size | Divisor value |
+| Table 20 cLLI chunk components |  |  |
 |---|---|---|
+| Name | Size | Divisor value |
 | Maximum Content Light Level (MaxCLL) | 4 bytes | 0.0001 cd/m2 |
 | Maximum Frame-Average Light Level (MaxFALL) | 4 bytes | 0.0001 cd/m2 |
 
@@ -1197,8 +1185,9 @@ PNG provides the [tEXt](#11tEXt), [iTXt](#11iTXt), and [zTXt](#11zTXt) chunks fo
 
 The following keywords are predefined and should be used where appropriate.
 
-| Keyword value | Description |
+| Table 21 Predefined keywords |  |
 |---|---|
+| Keyword value | Description |
 | Title | Short (one line) title or caption for image |
 | Author | Name of image's creator |
 | Description | Description of image (possibly long) |
@@ -1229,8 +1218,6 @@ For the Creation Time keyword, the date format *SHOULD* be in the RFC 3339 [[rfc
 
 The [iTXt](#11iTXt) chunk uses the UTF-8 encoding [[rfc3629](#bib-rfc3629)] and can be used to convey characters in any language. There is an option to compress text strings in the [iTXt](#11iTXt) chunk. [iTXt](#11iTXt) is recommended for all text strings, as it supports Unicode. There are also [tEXt](#11tEXt) and [zTXt](#11zTXt) chunks, whose content is restricted to the printable Latin-1 character set plus U+000A LINE FEED (LF). Text strings in [zTXt](#11zTXt) are compressed into [zlib](#dfn-zlib) datastreams using [deflate](#dfn-deflate) compression (see [10.3 Other uses of compression](#10CompressionOtherUses)).
 
-The four-byte chunk type field contains the hexadecimal values
-
 ```
 74 45 58 74
 ```
@@ -1249,8 +1236,6 @@ The keyword indicates the type of information represented by the text string as 
 
 Text is interpreted according to the Latin-1 character set [[ISO_8859-1](#bib-iso_8859-1)]. The text string may contain any Latin-1 character. Newlines in the text string should be represented by a single linefeed character (decimal 10). Characters other than those defined in Latin-1 plus the linefeed character have no defined meaning in tEXt chunks. Text containing characters outside the repertoire of ISO/IEC 8859-1 should be encoded using the [iTXt](#11iTXt) chunk.
 
-The four-byte chunk type field contains the hexadecimal values
-
 ```
 7A 54 58 74
 ```
@@ -1267,8 +1252,6 @@ A zTXt chunk contains:
 | Compressed text datastream | n bytes |
 
 The keyword and null character are the same as in the [tEXt](#11tEXt) chunk. The keyword is not compressed. The compression method entry defines the compression method used. The only value defined in this International Standard is 0 ([deflate](#dfn-deflate) compression). Other values are reserved for future standardization. The compression method entry is followed by the compressed text datastream that makes up the remainder of the chunk. For compression method 0, this datastream is a [zlib](#dfn-zlib) datastream with deflate compression (see [10.3 Other uses of compression](#10CompressionOtherUses)). Decompression of this datastream yields Latin-1 text that is identical to the text that would be stored in an equivalent [tEXt](#11tEXt) chunk.
-
-The four-byte chunk type field contains the hexadecimal values
 
 ```
 69 54 58 74
@@ -1300,16 +1283,15 @@ Line breaks should not appear in the translated keyword. In the text, a newline 
 
 The translated keyword, if not empty, should contain a translation of the keyword into the language indicated by the language tag, and applications displaying the keyword should display the translated keyword in addition.
 
-The four-byte chunk type field contains the hexadecimal values
-
 ```
 62 4B 47 44
 ```
 
 The bKGD chunk specifies a default background color to present the image against. If there is any other preferred background, either user-specified or part of a larger page (as in a browser), the bKGD chunk should be ignored. The bKGD chunk contains:
 
-| Color types 0 and 4 |  |
+| Table 22 bKGD chunk contents |  |
 |---|---|
+| Color types 0 and 4 |  |
 | Greyscale | 2 bytes |
 | Color types 2 and 6 |  |
 | Red | 2 bytes |
@@ -1321,8 +1303,6 @@ The bKGD chunk specifies a default background color to present the image against
 For [color type](#3colourType) 3 ([indexed-color](#3indexedColour)), the value is the palette index of the color to be used as background.
 
 For [color types](#3colourType) 0 and 4 ([greyscale](#dfn-greyscale), [greyscale with alpha](#dfn-greyscale-with-alpha)), the value is the grey level to be used as background in the range 0 to (2bitdepth)-1. For [color types](#3colourType) 2 and 6 ([truecolor](#3truecolour), [truecolor with alpha](#dfn-truecolor-with-alpha)), the values are the color to be used as background, given as RGB samples in the range 0 to (2bitdepth)-1. In each case, for consistency, two bytes per sample are used regardless of the image bit depth. If the image bit depth is less than 16, the least significant bits are used. Encoders should set the other bits to 0, and decoders must mask the other bits to 0 before the value is used.
-
-The four-byte chunk type field contains the hexadecimal values
 
 ```
 68 49 53 54
@@ -1345,24 +1325,24 @@ Note
 
 NOTE When the palette is a suggested quantization of a [truecolor](#3truecolour) image, the histogram is necessarily approximate, since a decoder may map pixels to palette entries differently than the encoder did. In this situation, zero entries should not normally appear, because any entry might be used.
 
-The four-byte chunk type field contains the hexadecimal values
-
 ```
 70 48 59 73
 ```
 
 The pHYs chunk specifies the intended pixel size or aspect ratio for display of the image. It contains:
 
-| Name | Size |
+| Table 23 pHYs chunk contents |  |
 |---|---|
+| Name | Size |
 | Pixels per unit, X axis | 4 bytes ([PNG four-byte unsigned integer](#dfn-png-four-byte-unsigned-integer)) |
 | Pixels per unit, Y axis | 4 bytes ([PNG four-byte unsigned integer](#dfn-png-four-byte-unsigned-integer)) |
 | Unit specifier | 1 byte |
 
 The following values are defined for the unit specifier:
 
-| Value | Description |
+| Table 24 Unit specifier values |  |
 |---|---|
+| Value | Description |
 | 0 | unit is unknown |
 | 1 | unit is the metre |
 
@@ -1370,16 +1350,15 @@ When the unit specifier is 0, the pHYs chunk defines pixel aspect ratio only; th
 
 If the pHYs chunk is not present, pixels are assumed to be square, and the physical size of each pixel is unspecified.
 
-The four-byte chunk type field contains the hexadecimal values
-
 ```
 73 50 4C 54
 ```
 
 The sPLT chunk contains:
 
-| Name | Size |
+| Table 25 sPLT chunk contents |  |
 |---|---|
+| Name | Size |
 | Palette name | 1-79 bytes (character string) |
 | Null separator | 1 byte (null character) |
 | Sample depth | 1 byte |
@@ -1405,8 +1384,6 @@ The red, green, blue, and alpha samples are either one or two bytes each, depend
 Each frequency value is proportional to the fraction of the pixels in the image for which that palette entry is the closest match in RGBA space, before the image has been [composited](#dfn-composited) against any background. The exact scale factor is chosen by the PNG encoder; it is recommended that the resulting range of individual values reasonably fills the range 0 to 65535. A PNG encoder may artificially inflate the frequencies for colors considered to be "important", for example the colors used in a logo or the facial features of a portrait. Zero is a valid frequency meaning that the color is "least important" or that it is rarely, if ever, used. When all the frequencies are zero, they are meaningless, that is to say, nothing may be inferred about the actual frequencies with which the colors appear in the PNG image.
 
 Multiple sPLT chunks are permitted, but each shall have a different palette name.
-
-The four-byte chunk type field contains the hexadecimal values
 
 ```
 65 58 49 66
@@ -1438,17 +1415,16 @@ Image editing applications should consider Paragraph E.3 of the Exif Specificati
 
 While encoders may choose to update them, there is no expectation that any thumbnails present in the Exif profile have (or have not) been updated if the main image was changed.
 
-The four-byte chunk type field contains the hexadecimal values
-
 ```
 74 49 4D 45
 ```
 
 The tIME chunk gives the time of the last image modification (**not** the time of initial image creation). It contains:
 
-| Name | Size |
+| Table 26 tIME chunk contents |  |
 |---|---|
-| Year | 2 bytes (complete; for example, 1995, not 95) |
+| Name | Size |
+| Year | 2 bytes (complete; for example, 1995, **not** 95) |
 | Month | 1 byte (1-12) |
 | Day | 1 byte (1-31) |
 | Hour | 1 byte (0-23) |
@@ -1458,8 +1434,6 @@ The tIME chunk gives the time of the last image modification (**not** the time o
 Universal Time (UTC) should be specified rather than local time.
 
 The tIME chunk is intended for use as an automatically-applied time stamp that is updated whenever the [image data](#dfn-image-data) are changed.
-
-The four-byte chunk type field contains the hexadecimal values
 
 ```
 61 63 54 4C
@@ -1484,16 +1458,15 @@ Note
 
 For Web compatibility, due to the long time between the development and deployment of this chunk and it's incorporation into the PNG specification, this chunk name is exceptionally defined as if it were a private chunk.
 
-The four-byte chunk type field contains the hexadecimal values
-
 ```
 66 63 54 4C
 ```
 
 The fcTL chunk defines the dimensions, position, delay and disposal of an individual frame. Exactly one fcTL chunk chunk is required for each frame. It contains:
 
-| Name | Size |
+| Table 27 fcTL chunk contents |  |
 |---|---|
+| Name | Size |
 | `sequence_number` | 4 bytes |
 | `width` | 4 bytes |
 | `height` | 4 bytes |
@@ -1557,20 +1530,17 @@ As noted earlier, the output buffer must be completely initialized to fully tran
 
 Note
 
-For Web compatibility, due to the long time between the development and deployment of this chunk and it's incorporation into the PNG specification, this chunk name is exceptionally defined as if it were a private chunk.
-
-The four-byte chunk type field contains the hexadecimal values
-
 ```
 66 64 41 54
 ```
 
 The fdAT chunk serves the same purpose for animations as the [IDAT](#11IDAT) chunks do for static images; the set of fdAT chunks contains the [image data](#dfn-image-data) for all frames (or, for animations which include the [static image](#dfn-static-image) as first frame, for all frames after the first one). It contains:
 
-| Name | Size |
+| Table 28 fdAT chunk contents |  |
 |---|---|
+| Name | Size |
 | `sequence_number` | 4 bytes |
-| `frame_data` | n bytes |
+| `frame_data` | *n* bytes |
 
 At least one fdAT chunk is required for each frame, except for the first frame, if that frame is represented by an [IDAT](#11IDAT) chunk.
 
@@ -1583,8 +1553,6 @@ Each frame inherits every property specified by any critical or ancillary chunks
 If the PNG [pHYs](#11pHYs) chunk is present, the APNG images and their `x_offset` and `y_offset` values must be scaled in the same way as the main image. Conceptually, such scaling occurs while mapping the output buffer onto the [canvas](#dfn-canvas).
 
 Note
-
-For Web compatibility, due to the long time between the development and deployment of this chunk and it's incorporation into the PNG specification, this chunk name is exceptionally defined as if it were a private chunk.
 
 This clause gives requirements and recommendations for encoder behavior. A PNG encoder shall produce a PNG datastream from a PNG image that conforms to the format specified in the preceding clauses. Best results will usually be achieved by following the additional recommendations given here.
 
@@ -1669,15 +1637,17 @@ A few image formats store calibration information, which can be used to fill in 
 
 Video created with recent video equipment probably uses the CCIR 709 primaries and D65 [white point](#dfn-white-point) [[ITU-R-BT.709](#bib-itu-r-bt.709)], which are given in [Table 29](#12-table121).
 
-| R | G | B | White |  |
+| Table 29 CCIR 709 primaries and D65 whitepoint |  |  |  |  |
 |---|---|---|---|---|
+|  | R | G | B | White |
 | x | 0.640 | 0.300 | 0.150 | 0.3127 |
 | y | 0.330 | 0.600 | 0.060 | 0.3290 |
 
 An older but still very popular video standard is SMPTE-C [[SMPTE-170M](#bib-smpte-170m)] given in [Table 30](#12-table122).
 
-| R | G | B | White |  |
+| Table 30 SMPTE-C video standard |  |  |  |  |
 |---|---|---|---|---|
+|  | R | G | B | White |
 | x | 0.630 | 0.310 | 0.155 | 0.3127 |
 | y | 0.340 | 0.595 | 0.070 | 0.3290 |
 
@@ -1976,8 +1946,6 @@ When an [sBIT](#11sBIT) chunk is present, the reference [image data](#dfn-image-
 
 When comparing pixel values to [tRNS](#11tRNS) chunk values to detect transparent pixels, the comparison shall be done exactly. Therefore, transparent pixel detection shall be done before reducing sample precision.
 
-See [C. Gamma and chromaticity](#C-GammaAppendix) for a brief introduction to [gamma](#dfn-gamma) issues.
-
 Viewers capable of full color management will perform more sophisticated calculations than those described here.
 
 For an image display program to produce correct tone reproduction, it is necessary to take into account the relationship between samples and display output, and the [transfer function](#dfn-transfer-function) of the display system. This can be done by calculating:
@@ -2017,8 +1985,6 @@ In practice, it is often difficult to determine what value of display exponent s
 Many modern [frame buffers](#dfn-frame-buffer) have lookup tables that are used to perform [gamma](#dfn-gamma) correction, and on these systems the display exponent value should be the exponent of the lookup table and CRT combined. It may not be possible to find out what the lookup table contains from within the viewer application, in which case it may be necessary to ask the user to supply the display system's exponent value. Unfortunately, different manufacturers use different ways of specifying what should go into the lookup table, so interpretation of the system [gamma value](#dfn-gamma-value) is system-dependent.
 
 The response of real displays is actually more complex than can be described by a single number (the display exponent). If actual measurements of the monitor's light output as a function of voltage input are available, the third and fourth lines of the computation above can be replaced by a lookup in these measurements, to find the actual [frame buffer](#dfn-frame-buffer) value that most nearly gives the desired brightness.
-
-See [C. Gamma and chromaticity](#C-GammaAppendix) for references to color issues.
 
 In many cases, the [image data](#dfn-image-data) in PNG datastreams will be treated as device-dependent RGB values and displayed without modification (except for appropriate [gamma](#dfn-gamma) correction). This provides the fastest display of PNG images. But unless the viewer uses exactly the same display hardware as that used by the author of the original image, the colors will not be exactly the same as those seen by the original author, particularly for darker or near-neutral colors. The [cHRM](#11cHRM) chunk provides information that allows closer color matching than that provided by [gamma](#dfn-gamma) correction alone.
 
@@ -2209,7 +2175,7 @@ The rules governing ordering of chunks are as follows.
 
 1. When copying an unknown **unsafe-to-copy** ancillary chunk, a [PNG editor](#dfn-png-editor) shall not move the chunk relative to any critical chunk. It may relocate the chunk freely relative to other ancillary chunks that occur between the same pair of critical chunks. (This is well defined since the editor shall not add, delete, modify, or reorder critical chunks if it is preserving unknown unsafe-to-copy chunks.)
 2. When copying an unknown **safe-to-copy** ancillary chunk, a [PNG editor](#dfn-png-editor) shall not move the chunk from before [IDAT](#11IDAT) to after [IDAT](#11IDAT) or vice versa. (This is well defined because [IDAT](#11IDAT) is always present.) Any other reordering is permitted.
-3. When copying a **known**ancillary chunk type, an editor need only honour the specific chunk ordering rules that exist for that chunk type. However, it may always choose to apply the above general rules instead.
+3. When copying a **known** ancillary chunk type, an editor need only honour the specific chunk ordering rules that exist for that chunk type. However, it may always choose to apply the above general rules instead.
 
 These rules are expressed in terms of copying chunks from an input datastream to an output datastream, but they apply in the obvious way if a PNG datastream is modified in place.
 
@@ -2347,8 +2313,6 @@ This updates the existing image/png Internet Media type, under the image top lev
 - Author/Change controller:
 - W3C
 
-This appendix is in conformance with [BCP 13](https://www.rfc-editor.org/info/bcp13) and [W3CRegMedia](https://www.w3.org/2020/01/registering-mediatypes.html).
-
 - Media type name:
 - image
 - Media subtype name:
@@ -2421,19 +2385,19 @@ For the purposes of this specification, it is convenient to consider five places
 
 |  |  |
 |---|---|
-| input_exponent | the exponent of the image sensor. |
-| encoding_exponent | the exponent of any [transfer function](#dfn-transfer-function) performed by the process or device writing the datastream. |
-| decoding_exponent | the exponent of any [transfer function](#dfn-transfer-function) performed by the software reading the [image data](#dfn-image-data)stream. |
-| LUT_exponent | the exponent of the [transfer function](#dfn-transfer-function) applied between the [frame buffer](#dfn-frame-buffer) and the display device (typically this is applied by a Look Up Table). |
-| output_exponent | the exponent of the display device. For a CRT, this is typically a value close to 2.2. |
+| `input_exponent` | the exponent of the image sensor. |
+| `encoding_exponent` | the exponent of any [transfer function](#dfn-transfer-function) performed by the process or device writing the datastream. |
+| `decoding_exponent` | the exponent of any [transfer function](#dfn-transfer-function) performed by the software reading the [image data](#dfn-image-data)stream. |
+| `LUT_exponent` | the exponent of the [transfer function](#dfn-transfer-function) applied between the [frame buffer](#dfn-frame-buffer) and the display device (typically this is applied by a Look Up Table). |
+| `output_exponent` | the exponent of the display device. For a CRT, this is typically a value close to 2.2. |
 
 It is convenient to define some additional entities that describe some composite [transfer functions](#dfn-transfer-function), or combinations of stages.
 
 |  |  |
 |---|---|
-| display_exponent | exponent of the [transfer function](#dfn-transfer-function) applied between the [frame buffer](#dfn-frame-buffer) and the display surface of the display device. `display_exponent = LUT_exponent * output_exponent` |
-| gamma | exponent of the function mapping display output intensity to samples in the PNG datastream. `gamma = 1.0 / (decoding_exponent * display_exponent)` |
-| end_to_end_exponent | the exponent of the function mapping image sensor input intensity to display output intensity. This is generally a value in the range 1.0 to 1.5. |
+| `display_exponent` | exponent of the [transfer function](#dfn-transfer-function) applied between the [frame buffer](#dfn-frame-buffer) and the display surface of the display device. `display_exponent = LUT_exponent * output_exponent` |
+| `gamma` | exponent of the function mapping display output intensity to samples in the PNG datastream. `gamma = 1.0 / (decoding_exponent * display_exponent)` |
+| `end_to_end_exponent` | the exponent of the function mapping image sensor input intensity to display output intensity. This is generally a value in the range 1.0 to 1.5. |
 
 The PNG [gAMA](#11gAMA) chunk is used to record the [gamma value](#dfn-gamma-value). This information may be used by decoders together with additional information about the display environment in order to achieve, or approximate, the desired display output.
 
@@ -2447,13 +2411,14 @@ The following sample code — which is informative — represents a practical im
 
 The sample code is in the ISO C [[ISO_9899](#bib-iso_9899)] programming language. The hints in [Table 31](#D-tabled1) may help non-C users to read the code more easily.
 
-| Operator | Description |
+| Table 31 Hints for reading ISO C code |  |
 |---|---|
+| Operator | Description |
 | `&` | Bitwise AND operator. |
 | `^` | Bitwise exclusive-OR operator. |
 | `>>` | Bitwise right shift operator. When applied to an unsigned quantity, as here, right shift inserts zeroes at the left. |
 | `!` | Logical NOT operator. |
-| `++` | "`n++`" increments the variable n. In "for" loops, it is applied after the variable is tested. |
+| `++` | "`n++`" increments the variable `n`. In "for" loops, it is applied after the variable is tested. |
 | `0xNNN` | `0x` introduces a hexadecimal (base 16) constant. Suffix `L` indicates a long value (at least 32 bits). |
 
 ```

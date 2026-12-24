@@ -185,7 +185,7 @@ From time to time we revise this Free Software Definition. Here is the list of s
 - [Version 1.118](/philosophy/free-sw-history/118.html)
 - Clarification: the issue is limits on your right to modify, not on what modifications you have made. And modifications are not limited to “improvements”
 - [Version 1.111](/philosophy/free-sw-history/111.html)
-- Clarify 1.77 by saying that only retroactive *restrictions*are unacceptable. The copyright holders can always grant additional*permission*for use of the work by releasing the work in another way in parallel.
+- Clarify 1.77 by saying that only retroactive *restrictions* are unacceptable. The copyright holders can always grant additional *permission* for use of the work by releasing the work in another way in parallel.
 - [Version 1.105](/philosophy/free-sw-history/105.html)
 - Reflect, in the brief statement of freedom 1, the point (already stated in version 1.80) that it includes really using your modified version for your computing.
 - [Version 1.92](/philosophy/free-sw-history/92.html)

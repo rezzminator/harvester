@@ -55,13 +55,13 @@ func TestPlanExposesPinnedDownloadsAndMeasuredLinuxClosure(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if plan.PythonVersion != "3.11.15+20260610" {
+	if plan.PythonVersion != "3.11.18+20261215" {
 		t.Fatalf("Python pin = %q", plan.PythonVersion)
 	}
-	if plan.PackageDownloadBytes != 3106174573 {
+	if plan.PackageDownloadBytes != 3500212364 {
 		t.Fatalf("linux package download bytes = %d, want measured closure", plan.PackageDownloadBytes)
 	}
-	if plan.EnvironmentBytes != 5786939761 {
+	if plan.EnvironmentBytes != 6769514874 {
 		t.Fatalf("linux environment bytes = %d, want measured environment", plan.EnvironmentBytes)
 	}
 	for _, tc := range []struct {
@@ -69,9 +69,9 @@ func TestPlanExposesPinnedDownloadsAndMeasuredLinuxClosure(t *testing.T) {
 		bytes    int64
 		status   string
 	}{
-		{Platform{GOOS: "linux", GOARCH: "arm64"}, 3179527419, "pinned-lock-artifact-sum"},
+		{Platform{GOOS: "linux", GOARCH: "arm64"}, 3650237856, "pinned-lock-artifact-sum"},
 		{Platform{GOOS: "darwin", GOARCH: "amd64"}, -1, "blocked-exact-lock"},
-		{Platform{GOOS: "darwin", GOARCH: "arm64"}, 389353114, "pinned-lock-artifact-sum"},
+		{Platform{GOOS: "darwin", GOARCH: "arm64"}, 431604474, "pinned-lock-artifact-sum"},
 	} {
 		other, err := PlanConversionEnvironment(tc.platform)
 		if err != nil {
@@ -122,65 +122,6 @@ func TestEmbeddedAssetsAreConversionOnlyAndProtocolIsPinned(t *testing.T) {
 			}
 		}
 	}
-}
-
-func TestEmbeddedLockKeepsEveryResolvedConversionPackageAtOracleVersions(t *testing.T) {
-	// The Python harvester tree that produced this lock is retired; its final
-	// resolution is FROZEN here so the migration's version parity stays provable
-	// after the source tree is gone.
-	oraclePath := filepath.Join("testdata", "oracle-uv.lock")
-	oracle, err := os.ReadFile(oraclePath)
-	if err != nil {
-		t.Fatalf("read oracle lock %s: %v", oraclePath, err)
-	}
-	oracleVersions := lockVersions(string(oracle))
-	embeddedVersions := lockVersions(string(LockMetadata()))
-	if len(embeddedVersions) < 100 {
-		t.Fatalf(
-			"embedded conversion lock has only %d package records; full Docling/Torch behavior was not retained",
-			len(embeddedVersions),
-		)
-	}
-	for name, versions := range embeddedVersions {
-		if name == "harvester-convert" {
-			continue
-		}
-		for _, version := range versions {
-			found := false
-			for _, oracleVersion := range oracleVersions[name] {
-				if version == oracleVersion {
-					found = true
-					break
-				}
-			}
-			if !found {
-				t.Errorf(
-					"embedded package %s=%s is not an oracle lock version (%v)",
-					name,
-					version,
-					oracleVersions[name],
-				)
-			}
-		}
-	}
-}
-
-func lockVersions(lock string) map[string][]string {
-	versions := make(map[string][]string)
-	name := ""
-	for _, line := range strings.Split(lock, "\n") {
-		line = strings.TrimSpace(line)
-		if strings.HasPrefix(line, "name = \"") {
-			name = strings.Trim(strings.TrimPrefix(line, "name = \""), "\"")
-			continue
-		}
-		if name != "" && strings.HasPrefix(line, "version = \"") {
-			version := strings.Trim(strings.TrimPrefix(line, "version = \""), "\"")
-			versions[name] = append(versions[name], version)
-			name = ""
-		}
-	}
-	return versions
 }
 
 func TestVerifySHA256DistinguishesCorruption(t *testing.T) {
@@ -584,7 +525,7 @@ func TestConverterCancellationReleasesBlockedWrite(t *testing.T) {
 	}()
 	select {
 	case <-input.started:
-	case <-time.After(time.Second):
+	case <-time.After(testjail.HangLimit):
 		t.Fatal("converter did not reach the blocked stdin write")
 	}
 	cancel()
@@ -593,7 +534,7 @@ func TestConverterCancellationReleasesBlockedWrite(t *testing.T) {
 		if err == nil || !strings.Contains(err.Error(), "request cancelled") {
 			t.Fatalf("Convert() error = %v, want cancellation", err)
 		}
-	case <-time.After(time.Second):
+	case <-time.After(testjail.HangLimit):
 		t.Fatal("Convert() remained blocked after cancellation")
 	}
 	calls := fake.LifecycleCalls()

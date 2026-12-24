@@ -24,9 +24,11 @@ import (
 	"github.com/rezzminator/harvester/internal/config"
 	"github.com/rezzminator/harvester/internal/harvestpy"
 	"github.com/rezzminator/harvester/internal/paths"
+	"github.com/rezzminator/harvester/internal/testjail"
 )
 
 func TestServeDrainsKilledWorkerWithInheritedStderr(t *testing.T) {
+	raiseCleanupTimeout(t)
 	cfg := daemonFixture(t)
 	python, err := exec.LookPath("python3")
 	if err != nil {
@@ -84,7 +86,7 @@ for line in sys.stdin:
 	}
 	escaped, worker := readPID(childFile), readPID(workerFile)
 	t.Cleanup(func() { syscall.Kill(escaped, syscall.SIGKILL) })
-	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
 	if err := Stop(ctx, cfg); err != nil {
 		t.Fatalf("Serve cleanup waited on inherited stderr after killing its own worker: %v", err)
@@ -96,6 +98,15 @@ for line in sys.stdin:
 	if err != nil || !released {
 		t.Fatalf("cleanup retained singleton: released=%t err=%v", released, err)
 	}
+}
+
+// raiseCleanupTimeout takes the cleanup bound out of a test that expects the cleanup to succeed. Call
+// it before daemonFixture, so its restore runs after the daemon stopped.
+func raiseCleanupTimeout(t *testing.T) {
+	t.Helper()
+	previous := cleanupTimeout
+	cleanupTimeout = testjail.HangLimit
+	t.Cleanup(func() { cleanupTimeout = previous })
 }
 
 // TestStopRetainsSingletonUntilAdmittedWorkEnds: harvester stop (mode shutdown) drains in place. While
@@ -120,6 +131,9 @@ func TestStopRetainsSingletonUntilAdmittedWorkEnds(t *testing.T) {
 		}},
 	} {
 		t.Run(row.name, func(t *testing.T) {
+			if !row.unsafe {
+				raiseCleanupTimeout(t)
+			}
 			cfg := daemonFixture(t)
 			entered, cleanupStarted, release := make(chan struct{}), make(chan struct{}), make(chan struct{})
 			var once sync.Once
@@ -135,7 +149,7 @@ func TestStopRetainsSingletonUntilAdmittedWorkEnds(t *testing.T) {
 			defer cancel()
 			done := make(chan error, 1)
 			go func() { done <- serve(ctx, cfg, 20*time.Millisecond, 20*time.Millisecond, handler) }()
-			waitCtx, waitCancel := context.WithTimeout(t.Context(), time.Second)
+			waitCtx, waitCancel := context.WithTimeout(t.Context(), testjail.HangLimit)
 			defer waitCancel()
 			var draining StatusInfo
 			for {
@@ -174,14 +188,14 @@ func TestStopRetainsSingletonUntilAdmittedWorkEnds(t *testing.T) {
 				select {
 				case err := <-stopped:
 					return err
-				case <-time.After(10 * time.Second):
+				case <-time.After(testjail.HangLimit):
 					t.Fatal("harvester stop never returned")
 					return nil
 				}
 			}
 			select {
 			case <-cleanupStarted:
-			case <-time.After(5 * time.Second):
+			case <-time.After(testjail.HangLimit):
 				t.Fatal("the drain window never cancelled the admitted call")
 			}
 			if row.unsafe {
@@ -197,12 +211,16 @@ func TestStopRetainsSingletonUntilAdmittedWorkEnds(t *testing.T) {
 			if released, err := lockReleased(cfg); err != nil || released {
 				t.Fatalf("lock while the admitted call runs: released=%t err=%v, want held", released, err)
 			}
-			duplicateCtx, duplicateCancel := context.WithTimeout(t.Context(), 30*time.Millisecond)
+			// A successor finds the lock held: it waits out the drain until its caller gives up, or names
+			// the unsafe cleanup.
+			duplicateCtx, duplicateCancel := context.WithCancel(t.Context())
 			defer duplicateCancel()
-			// A successor finds the lock held: it waits out the drain, or names the unsafe cleanup.
-			wantDuplicate := fmt.Sprintf("daemon lock held without healthy daemon; see %s: context deadline exceeded", paths.DaemonLog(cfg.Paths.Home))
-			if row.unsafe {
-				wantDuplicate = fmt.Sprintf("daemon unsafe cleanup; see %s: %s", paths.DaemonLog(cfg.Paths.Home), unsafeCleanup)
+			wantDuplicate := fmt.Sprintf("daemon unsafe cleanup; see %s: %s", paths.DaemonLog(cfg.Paths.Home), unsafeCleanup)
+			if !row.unsafe {
+				wantDuplicate = fmt.Sprintf("daemon lock held without healthy daemon; see %s: context canceled", paths.DaemonLog(cfg.Paths.Home))
+				previous := successorWaiting
+				successorWaiting = duplicateCancel
+				defer func() { successorWaiting = previous }()
 			}
 			if err := Serve(duplicateCtx, cfg); err == nil || err.Error() != wantDuplicate {
 				t.Fatalf("successor during the drain = %v, want %q", err, wantDuplicate)
@@ -213,7 +231,7 @@ func TestStopRetainsSingletonUntilAdmittedWorkEnds(t *testing.T) {
 				if body != "finished" {
 					t.Fatalf("admitted call answered %q, want %q", body, "finished")
 				}
-			case <-time.After(5 * time.Second):
+			case <-time.After(testjail.HangLimit):
 				t.Fatal("admitted call never answered")
 			}
 			if !row.unsafe {
@@ -230,7 +248,7 @@ func TestStopRetainsSingletonUntilAdmittedWorkEnds(t *testing.T) {
 				if !slices.Contains(row.wantExits, exit) {
 					t.Fatalf("stopped daemon exit %q, want one of %q", exit, row.wantExits)
 				}
-			case <-time.After(5 * time.Second):
+			case <-time.After(testjail.HangLimit):
 				t.Fatal("stopped daemon did not exit after its call ended")
 			}
 			if released, err := lockReleased(cfg); err != nil || !released {
@@ -299,8 +317,8 @@ func TestReplacementLetsTheAdmittedCallFinish(t *testing.T) {
 				}
 			})
 			done := make(chan error, 1)
-			go func() { done <- serve(t.Context(), cfg, 20*time.Millisecond, row.window, handler) }()
-			ready, cancelReady := context.WithTimeout(t.Context(), 2*time.Second)
+			go func() { done <- serve(t.Context(), cfg, time.Minute, row.window, handler) }()
+			ready, cancelReady := context.WithTimeout(t.Context(), testjail.HangLimit)
 			defer cancelReady()
 			for {
 				if _, err := Status(ready, cfg); err == nil {
@@ -361,7 +379,7 @@ func TestReplacementLetsTheAdmittedCallFinish(t *testing.T) {
 					t.Fatal(err)
 				}
 				defer held.Close()
-				if err := held.SetDeadline(time.Now().Add(10 * time.Second)); err != nil {
+				if err := held.SetDeadline(time.Now().Add(testjail.HangLimit)); err != nil {
 					t.Fatal(err)
 				}
 				if _, err := fmt.Fprintf(held, "POST /register HTTP/1.1\r\nHost: %s\r\nContent-Type: application/json\r\nContent-Length: %d\r\nExpect: 100-continue\r\n\r\n", gateway, len(registration)); err != nil {
@@ -447,7 +465,7 @@ func TestReplacementLetsTheAdmittedCallFinish(t *testing.T) {
 				if body != row.want {
 					t.Fatalf("admitted call answered %q, want %q", body, row.want)
 				}
-			case <-time.After(5 * time.Second):
+			case <-time.After(testjail.HangLimit):
 				t.Fatal("admitted call never answered")
 			}
 			select {
@@ -459,7 +477,7 @@ func TestReplacementLetsTheAdmittedCallFinish(t *testing.T) {
 				if exit != row.wantExit {
 					t.Fatalf("replaced daemon exit %q, want %q", exit, row.wantExit)
 				}
-			case <-time.After(5 * time.Second):
+			case <-time.After(testjail.HangLimit):
 				t.Fatal("replaced daemon did not exit after its call finished")
 			}
 		})

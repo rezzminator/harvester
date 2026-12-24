@@ -253,11 +253,11 @@ func TestStartReturnsBeforeThePingAnswers(t *testing.T) {
 	}()
 	select {
 	case <-returned:
-	case <-time.After(2 * time.Second):
+	case <-time.After(testjail.HangLimit):
 		t.Fatal("Start did not return while the counter held the ping")
 	}
 	close(server.release)
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(testjail.HangLimit)
 	for {
 		if day, _ := readFile(t, paths.InstallPingDay(home)); day == "2026-11-17\n" {
 			break

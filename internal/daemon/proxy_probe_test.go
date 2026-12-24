@@ -12,6 +12,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/rezzminator/harvester/internal/testjail"
 )
 
 func TestStdioProxyCancellationInterruptsAnUnresponsiveReplayProbe(t *testing.T) {
@@ -43,7 +45,7 @@ func TestStdioProxyCancellationInterruptsAnUnresponsiveReplayProbe(t *testing.T)
 		if !errors.Is(err, context.Canceled) {
 			t.Fatalf("probe cancellation=%v", err)
 		}
-	case <-time.After(time.Second):
+	case <-time.After(testjail.HangLimit):
 		t.Fatal("request stayed blocked on canceled health probe")
 	}
 }
@@ -68,7 +70,7 @@ func TestRunStdioCancelledDaemonProbe(t *testing.T) {
 		if !errors.Is(err, context.Canceled) {
 			t.Fatalf("proxy cancellation=%v", err)
 		}
-	case <-time.After(time.Second):
+	case <-time.After(testjail.HangLimit):
 		t.Fatal("proxy stayed blocked on canceled daemon probe")
 	}
 }

@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/rezzminator/harvester/internal/testjail"
 )
 
 // TestRecoverItemCapturesPanicIntoError is recoverItem's own unit test
@@ -54,7 +56,7 @@ func TestResolveDOIFanOutRecoversPanickingProvider(t *testing.T) {
 	}()
 	select {
 	case <-done:
-	case <-time.After(10 * time.Second):
+	case <-time.After(testjail.HangLimit):
 		t.Fatal("ResolveDOI never returned — a provider panic likely hung the fan-out")
 	}
 }
@@ -76,7 +78,7 @@ func TestFindWorksFanOutRecoversPanickingProvider(t *testing.T) {
 	}()
 	select {
 	case <-done:
-	case <-time.After(10 * time.Second):
+	case <-time.After(testjail.HangLimit):
 		t.Fatal("FindWorks never returned — a provider panic likely hung the fan-out")
 	}
 }
@@ -105,7 +107,7 @@ func TestDoHQueryRecoversPanickingQueryType(t *testing.T) {
 	}()
 	select {
 	case <-done:
-	case <-time.After(10 * time.Second):
+	case <-time.After(testjail.HangLimit):
 		t.Fatal("dohResolver.query never returned — a query panic likely hung the fan-out")
 	}
 }

@@ -102,7 +102,7 @@ func PlanConversionEnvironment(platform Platform) (InstallPlan, error) {
 
 func environmentBytes(platform Platform) int64 {
 	if platform == (Platform{GOOS: goosLinux, GOARCH: goarchAMD64}) {
-		return 5786939761
+		return 6769514874
 	}
 	return -1
 }
@@ -110,16 +110,16 @@ func environmentBytes(platform Platform) int64 {
 func packagePlan(platform Platform) (int64, string, []string) {
 	switch platform {
 	case Platform{GOOS: goosLinux, GOARCH: goarchAMD64}:
-		return 3106174573, "cold-cache-download", nil
+		return 3500212364, "pinned-lock-artifact-sum", nil
 	case Platform{GOOS: goosLinux, GOARCH: goarchARM64}:
-		return 3179527419, "pinned-lock-artifact-sum", nil
+		return 3650237856, "pinned-lock-artifact-sum", nil
 	case Platform{GOOS: goosDarwin, GOARCH: goarchARM64}:
-		return 389353114, "pinned-lock-artifact-sum", nil
+		return 431604474, "pinned-lock-artifact-sum", nil
 	case Platform{GOOS: goosDarwin, GOARCH: goarchAMD64}:
 		return -1, "blocked-exact-lock", []string{
-			"torch==2.12.1 has no compatible darwin-amd64 wheel or source",
-			"torchvision==0.27.1 has no compatible darwin-amd64 wheel or source",
-			"onnxruntime==1.27.0 has no compatible darwin-amd64 wheel or source",
+			"torch==2.16.0 has no compatible darwin-amd64 wheel or source",
+			"torchvision==0.29.2 has no compatible darwin-amd64 wheel or source",
+			"onnxruntime==1.32.0 has no compatible darwin-amd64 wheel or source",
 		}
 	default:
 		return -1, "unmeasured-target", nil

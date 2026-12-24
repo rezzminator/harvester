@@ -18,6 +18,7 @@ import (
 
 	"github.com/rezzminator/harvester/internal/deps"
 	"github.com/rezzminator/harvester/internal/harvest"
+	"github.com/rezzminator/harvester/internal/testjail"
 )
 
 // TestAskProtocolRoundTrip pins the interactive stdio protocol: a fake worker
@@ -182,7 +183,7 @@ func TestBrowserFetchRequestCarriesTheGoOwnedDial(t *testing.T) {
 		if request.MarkerToken != "t0k" {
 			t.Fatalf("the lazy-load marker token did not reach the worker: %+v", request)
 		}
-	case <-time.After(5 * time.Second):
+	case <-time.After(testjail.HangLimit):
 		t.Fatal("the worker never received a fetch request")
 	}
 }
@@ -322,7 +323,7 @@ func TestBrowserWorkerCancellationClosesPendingRead(t *testing.T) {
 	}()
 	select {
 	case <-pending.started:
-	case <-time.After(time.Second):
+	case <-time.After(testjail.HangLimit):
 		t.Fatal("browser worker did not reach its pending response read")
 	}
 	cancel()
@@ -331,12 +332,12 @@ func TestBrowserWorkerCancellationClosesPendingRead(t *testing.T) {
 		if err == nil || !strings.Contains(err.Error(), "request cancelled") {
 			t.Fatalf("Fetch() error = %v, want cancellation", err)
 		}
-	case <-time.After(time.Second):
+	case <-time.After(testjail.HangLimit):
 		t.Fatal("Fetch() remained blocked after cancellation")
 	}
 	select {
 	case <-pending.closed:
-	case <-time.After(time.Second):
+	case <-time.After(testjail.HangLimit):
 		t.Fatal("pending browser response read survived cancellation")
 	}
 	_ = requestReader.Close()
@@ -565,7 +566,7 @@ func TestBrowserWorkerProtocolSurvivesNativeStdoutSpew(t *testing.T) {
 	}
 	worker := NewBrowserWorker(Runtime{Python: python, Script: script})
 	t.Cleanup(func() { _ = worker.Close() })
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), testjail.HangLimit)
 	defer cancel()
 	response, err := worker.Smoke(ctx)
 	if err != nil {

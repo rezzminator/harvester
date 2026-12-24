@@ -12,6 +12,7 @@ import (
 	"github.com/rezzminator/harvester/internal/clock"
 	"github.com/rezzminator/harvester/internal/deps"
 	"github.com/rezzminator/harvester/internal/obs"
+	"github.com/rezzminator/harvester/internal/testjail"
 )
 
 // wantField fails unless record carries key with exactly want.
@@ -110,7 +111,7 @@ func TestConverterTimeoutRecordsInfo(t *testing.T) {
 	runtime.Workers = 1
 	runtime.Timeout = 300 * time.Millisecond
 	converter := poolConverter(t, runtime)
-	_, err := convertWithin(converter, 10*time.Second, Request{Path: poolInput(t, t.TempDir(), "hang.html"), Kind: "html"})
+	_, err := convertWithin(converter, testjail.HangLimit, Request{Path: poolInput(t, t.TempDir(), "hang.html"), Kind: "html"})
 	if !errors.Is(err, ErrConverterTimeout) {
 		t.Fatalf("hung conversion error = %v, want ErrConverterTimeout", err)
 	}
