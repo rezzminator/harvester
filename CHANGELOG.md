@@ -2,6 +2,12 @@
 
 Every release of harvester. Versions follow [semantic versioning](https://semver.org); each release is the `main` commit tagged `v<version>`, with a GitHub release.
 
+## [Unreleased]
+
+### Fixed
+
+- A `harvester serve` that finds the external gateway's port already held by a healthy harvester gateway of the same public URL leaves with success instead of exit 1; any other holder of the port stays an error, now naming what it answered.
+
 ## [0.7.0] — 2026-12-24
 
 ### Added

@@ -383,6 +383,25 @@ func serve(ctx context.Context, runtime config.Runtime, drainWindow, handoffWind
 		resources = append(resources, remote.Close)
 		external, err := net.Listen("tcp", server.Addr)
 		if err != nil {
+			// Daemons of two state folders each hold their own lock and share this port: the loser of that
+			// start leaves quietly when a healthy harvester gateway holds it.
+			if errors.Is(err, syscall.EADDRINUSE) {
+				bounded, cancel := context.WithTimeout(ctx, probeTimeout)
+				holderErr := remote.HeldBy(bounded, server.Addr)
+				cancel()
+				if holderErr == nil {
+					obs.Logger(ctx).Info("harvester daemon leaves: a healthy harvester gateway already holds its port", "addr", server.Addr)
+					return nil
+				}
+				// The holder may have left between the bind and the probe (a handoff closes its listeners first).
+				if again, retryErr := net.Listen("tcp", server.Addr); retryErr == nil {
+					external, err = again, nil
+				} else {
+					err = errors.Join(err, holderErr)
+				}
+			}
+		}
+		if err != nil {
 			return fmt.Errorf("listen external gateway %s: %w", server.Addr, err)
 		}
 		server.BaseContext = baseContext

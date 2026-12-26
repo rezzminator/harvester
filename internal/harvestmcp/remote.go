@@ -139,6 +139,31 @@ func NewRemote(options RemoteOptions) (*RemoteServer, error) {
 	return r, nil
 }
 
+// HeldBy reports nil when a healthy harvester gateway of this public URL answers on addr, the address
+// this gateway could not bind: its protected-resource document names harvester and this resource.
+func (r *RemoteServer) HeldBy(ctx context.Context, addr string) error {
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://"+addr+"/.well-known/oauth-protected-resource/mcp", http.NoBody)
+	if err != nil {
+		return err
+	}
+	request.Host = r.parsed.Host
+	client := &http.Client{Transport: &http.Transport{}} // never through an environment proxy
+	defer client.CloseIdleConnections()
+	response, err := client.Do(request)
+	if err != nil {
+		return err
+	}
+	defer response.Body.Close()
+	var holder oauthex.ProtectedResourceMetadata
+	if err := json.NewDecoder(io.LimitReader(response.Body, 64<<10)).Decode(&holder); err != nil {
+		return fmt.Errorf("holder answered HTTP %d, not a harvester gateway: %w", response.StatusCode, err)
+	}
+	if response.StatusCode != http.StatusOK || holder.ResourceName != "harvester" || holder.Resource != r.resource {
+		return fmt.Errorf("holder answered HTTP %d for resource %q, not this harvester gateway", response.StatusCode, holder.Resource)
+	}
+	return nil
+}
+
 // Handler returns a net/http handler suitable for httptest.NewRecorder or a
 // production server. It never redirects /mcp to /mcp/.
 func (r *RemoteServer) Handler() http.Handler {
