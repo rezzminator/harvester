@@ -4,6 +4,14 @@ Every release of harvester. Versions follow [semantic versioning](https://semver
 
 ## [Unreleased]
 
+### Added
+
+- The README has a section for agents, and `llms.txt` points at it: the command, the minimum version, what the plugin runs, writes and sends, how to check it and how to remove it.
+
+### Changed
+
+- One command installs the plugin: `claude plugin install harvester --marketplace rezzminator/professor`. This repository's own marketplace is now named `harvester` (was `professor`), so it no longer blocks the `professor` one, or the other way round. An install made from this repository's address keeps updating. A machine that added this repository as `professor` earlier is still refused when it adds the family: `claude plugin marketplace remove professor` clears it, removing those plugins and their saved options, then install again.
+
 ### Fixed
 
 - A `harvester serve` that finds the external gateway's port already held by a healthy harvester gateway of the same public URL leaves with success instead of exit 1; any other holder of the port stays an error, now naming what it answered.

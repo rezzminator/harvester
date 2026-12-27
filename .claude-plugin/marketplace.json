@@ -1,5 +1,5 @@
 {
-  "name": "professor",
+  "name": "harvester",
   "description": "Fetches, converts, caches and searches documents through the harvester CLI and MCP tools.",
   "owner": {
     "name": "rezzminator",

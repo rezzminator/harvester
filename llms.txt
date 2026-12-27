@@ -1,0 +1,7 @@
+# harvester
+
+> A plugin for Claude Code, Codex and OpenCode: an MCP server that fetches web pages and documents, converts files and searches the web and scholarly sources.
+
+- [For agents](README.md#for-agents): the install command, the oldest Claude Code it runs on, what it runs, writes and sends, how to check it loaded, how to remove it
+- [README](README.md): everything it does, and every option
+- [Changelog](CHANGELOG.md)
