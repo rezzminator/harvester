@@ -54,3 +54,20 @@ func TestLoadRuntimeRefusesInvalidAskAndJSON(t *testing.T) {
 		}
 	}
 }
+
+// A detached daemon runs in its own state folder, so a relative engine path cannot mean the caller's.
+func TestRelativeEngineBinaryResolvesBesideTheConfig(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("HARVESTER_HOME_DIR", dir)
+	path := filepath.Join(dir, "harvester.config.json")
+	if err := os.WriteFile(path, []byte(`{"claude":{"binary":"./bin/claude"},"codex":{"binary":"codex"}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	runtime, err := LoadRuntime(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := [2]string{runtime.Config.Claude.Binary, runtime.Config.Codex.Binary}, [2]string{filepath.Join(dir, "bin", "claude"), "codex"}; got != want {
+		t.Errorf("engine binaries = %q, want %q", got, want)
+	}
+}

@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"github.com/rezzminator/harvester/internal/config"
+	"github.com/rezzminator/harvester/internal/obs"
 	"github.com/rezzminator/harvester/internal/paths"
 	"github.com/rezzminator/harvester/internal/testjail"
 )
@@ -39,10 +40,27 @@ func TestMain(m *testing.M) {
 		runtime.Version = version
 		ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 		defer cancel()
+		if every := os.Getenv("HARVESTER_DAEMON_TEST_ENDPOINT_EVERY"); every != "" {
+			if endpointCheckEvery, err = time.ParseDuration(every); err != nil {
+				fmt.Fprintln(os.Stderr, err)
+				os.Exit(1)
+			}
+		}
+		// Logs as `harvester serve` does: a row written late must not bring a deleted folder back.
+		// A runner that dies runs no cleanup: this daemon ends with it.
+		go func() {
+			<-testjail.RunnerDone()
+			obs.DropFiles() // the runner removed its state root: a late row must not bring it back
+			cancel()
+			time.Sleep(5 * time.Second)
+			os.Exit(1)
+		}()
+		ctx, closeLog := obs.OpenLog(ctx, obs.Settings{Cmd: "harvester", Version: version})
 		if err := Serve(ctx, runtime); err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)
 		}
+		closeLog(0)
 		os.Exit(0)
 	}
 	// A probe a loaded machine answers late is no unhealthy daemon: no test here expects one to expire.

@@ -132,6 +132,10 @@ func loadAsk(result *Config, raw rawHarvester) error {
 		if value == "" || strings.ContainsRune(value, '\x00') {
 			return fmt.Errorf("%s.binary must be a non-empty command", entry.name)
 		}
+		// A relative path names a file beside the configuration, never one under the reader's folder.
+		if strings.ContainsRune(value, '/') && !filepath.IsAbs(value) {
+			value = filepath.Join(filepath.Dir(result.Path), value)
+		}
 		*entry.target = value
 	}
 	return nil

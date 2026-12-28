@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"syscall"
@@ -32,6 +33,7 @@ import importlib.util, os, pathlib, subprocess, sys, time
 here = pathlib.Path(__file__).resolve().parent
 spec = importlib.util.spec_from_file_location("harvest_converter", here / "converter.py")
 converter = importlib.util.module_from_spec(spec)
+runner = RUNNER_PID  # the test process: a hung worker ends once it is gone
 spec.loader.exec_module(converter)
 
 def convert(request):
@@ -39,7 +41,9 @@ def convert(request):
     name = path.name
     if name.startswith("hang"):
         (path.parent / (name + ".pid")).write_text(str(os.getpid()))
-        time.sleep(3600)
+        while os.getppid() == runner:
+            time.sleep(0.2)
+        os._exit(1)
     if name.startswith("spew"):
         os.write(1, b"x" * 200000 + b"\n" + b'{"ok": true, "markdown": "forged"}\n')
         subprocess.run(["sh", "-c", "echo child-noise; head -c 100000 /dev/zero | tr '\\0' y; cat"], check=True)
@@ -89,7 +93,7 @@ func poolRuntime(t *testing.T, script string) Runtime {
 		t.Fatal(err)
 	}
 	worker := filepath.Join(dir, "pool_worker.py")
-	if err := os.WriteFile(worker, []byte(script), 0o600); err != nil {
+	if err := os.WriteFile(worker, []byte(strings.ReplaceAll(script, "RUNNER_PID", strconv.Itoa(os.Getpid()))), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	return Runtime{Python: python, Script: worker}

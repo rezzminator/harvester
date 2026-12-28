@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/rezzminator/harvester/internal/pluginlog"
@@ -17,6 +18,12 @@ type logRows struct {
 	logger *pluginlog.Logger
 	stderr io.Writer
 }
+
+var filesDropped atomic.Bool
+
+// DropFiles sends every later row of this process to stderr alone, for a process whose log folder was
+// deleted under it and must not come back.
+func DropFiles() { filesDropped.Store(true) }
 
 // newLogRows writes harvester's rows of one binary version under dir through the process's one library Logger for it.
 func newLogRows(dir, version string, stderr io.Writer) *logRows {
@@ -36,8 +43,11 @@ func (rows *logRows) Write(line []byte) (int, error) {
 		err = fmt.Errorf("write plugin log row: %w", err)
 		row = pluginlog.Row{Level: "error", Event: "log-record-invalid", Msg: err.Error(), Where: "internal/obs/logrows.go#logRows.Write"}
 	}
-	rows.logger.Record(row)
-	if pluginlog.OnScreen(row.Level) {
+	dropped := filesDropped.Load()
+	if !dropped {
+		rows.logger.Record(row)
+	}
+	if dropped || pluginlog.OnScreen(row.Level) {
 		fmt.Fprintf(rows.stderr, "harvester: %s: %s\n", row.Event, row.Msg)
 	}
 	if err != nil {

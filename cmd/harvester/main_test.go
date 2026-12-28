@@ -31,6 +31,10 @@ import (
 
 func TestMain(m *testing.M) {
 	if os.Getenv("HARVESTER_TEST_MAIN") == "1" {
+		go func() {
+			<-testjail.RunnerDone()
+			os.Exit(1)
+		}()
 		main()
 	}
 	os.Exit(testjail.Run(m))
@@ -374,7 +378,7 @@ func TestCLIStopsOnTerminationWhileAskIsRunning(t *testing.T) {
 	if err := os.WriteFile(source, []byte("fixture evidence"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	script := []byte("#!/bin/sh\nprintf '%s\n' \"$$\" > \"$TEST_ENGINE_PID\"\ncat >/dev/null\nwhile :; do sleep 30; done\n")
+	script := []byte("#!/bin/sh\nprintf '%s\n' \"$$\" > \"$TEST_ENGINE_PID\"\ncat >/dev/null\nwhile kill -0 \"$HARVESTER_TEST_RUNNER\" 2>/dev/null; do sleep 0.2; done\n")
 	if err := testjail.WriteExecutable(binary, script, 0700); err != nil {
 		t.Fatal(err)
 	}
