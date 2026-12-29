@@ -35,7 +35,7 @@ Where Vocabulary or Runtime disagrees with the code on a path, command or conven
 
 ## Local
 
-- Checks run on the host from the module root, testjail isolating every test package; narrowest: `go test ./internal/{package} -run {Test}`; while building: `go build ./... && go vet ./... && go test ./...`; done-gate: `make check`.
+- Checks run on the host from the module root, testjail isolating every test package. One package: `go test ./internal/{package}`; one test: add `-run {Test}`; full check: `make check`.
 - `harvester serve` runs daemon in the foreground without an idle exit, ending on its own only once its socket is gone or another daemon's (a gateway daemon never does); stdio proxy starts it detached, in its state folder, and replaces an outdated version using the installed binary.
 - Every daemon start ensures managed search beside the socket, never delaying it; a backend turning ready changes the daemon's identity, so the next call any stdio proxy makes replaces it and sessions started after list `search_web`, while running sessions keep their tools; a boot check that finds the recorded container silent keeps its ready record (`KeepReady`).
 - `harvester setup [--offline]` provisions conversion, then readies managed search (`--offline` never pulls; without Docker, one row and no exit-code change), then starts daemon; `external.enabled` also installs its login service and opens the authenticated gateway in that process.
