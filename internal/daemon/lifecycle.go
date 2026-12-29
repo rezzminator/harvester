@@ -1,4 +1,3 @@
-// Package daemon owns the persistent harvester and its stdio proxy.
 package daemon
 
 import (
@@ -343,8 +342,35 @@ func startDetached(ctx context.Context, runtime config.Runtime, binary string) (
 		return err
 	}
 	defer func() { returnErr = errors.Join(returnErr, input.Close()) }()
+	// The daemon runs in its own state folder, never the caller's: every path it is handed is made
+	// absolute here, against the caller's folder.
+	home, err := filepath.Abs(runtime.Paths.Home)
+	if err != nil {
+		return err
+	}
+	if err := privateRoot(home); err != nil {
+		return err
+	}
+	if strings.ContainsRune(binary, filepath.Separator) {
+		if binary, err = filepath.Abs(binary); err != nil {
+			return err
+		}
+	}
+	environment := append(os.Environ(), "HARVESTER_HOME_DIR="+home, "HARVESTER_CONFIG="+runtime.Config.Path)
+	for _, name := range []string{paths.EnvPluginLogDir, "HARVESTER_PYTHON_ROOT", "HARVESTER_HOME", "XDG_CACHE_HOME"} {
+		value := os.Getenv(name)
+		if value == "" || filepath.IsAbs(value) {
+			continue
+		}
+		absolute, err := filepath.Abs(value)
+		if err != nil {
+			return err
+		}
+		environment = append(environment, name+"="+absolute)
+	}
 	command := exec.Command(binary, "serve")
-	command.Env = append(os.Environ(), "HARVESTER_HOME_DIR="+runtime.Paths.Home, "HARVESTER_CONFIG="+runtime.Config.Path)
+	command.Dir = paths.StateRoot(home)
+	command.Env = environment
 	command.Stdin = input
 	command.Stdout = log
 	command.Stderr = log

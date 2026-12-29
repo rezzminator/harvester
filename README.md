@@ -6,9 +6,12 @@
 
 - [Commands](#commands)
   - [Read output](#read-output)
-- [Install and register](#install-and-register)
+- [Install](#install)
+  - [Codex and OpenCode](#codex-and-opencode)
+  - [Register by hand](#register-by-hand)
 - [Web search](#web-search)
 - [Configuration and state](#configuration-and-state)
+- [For agents](#for-agents)
 - [Development](#development)
 
 Harvester is a standalone Go plugin for fetching web and document content,
@@ -123,45 +126,48 @@ The MCP specification sets no limit and no continuation for a tool call;
 `offset` is harvester's own, after the reference fetch server's
 `start_index`.
 
-## Install and register
+## Install
 
-Install the native plugin for each engine you use:
+```sh
+claude plugin install harvester --marketplace rezzminator/professor
+```
 
-- **Claude Code:**
+Or inside Claude Code: `/plugin install harvester --marketplace rezzminator/professor`. Then start a new chat, or type `/reload-plugins`. It keeps itself up to date.
 
-  ```sh
-  claude plugin marketplace add rezzminator/professor
-  claude plugin install harvester@professor
-  ```
+- Needs Claude Code 2.1.292 or later, macOS or Linux on amd64 or arm64, and `curl`.
+- Update by hand: `claude plugin update harvester@professor`. Remove: `claude plugin uninstall harvester@professor`.
+- Sends one anonymous install count a day, no prompts or paths; `DO_NOT_TRACK=1` in the environment turns it off ([what it sends](#install-count)).
 
-- **Codex:**
+### Codex and OpenCode
 
-  ```sh
-  codex plugin marketplace add rezzminator/professor
-  codex plugin add harvester@professor
-  ```
+Codex:
 
-- **OpenCode:** clone the repository, then install its plugin directory:
+```sh
+codex plugin marketplace add rezzminator/professor
+codex plugin add harvester@professor
+```
 
-  ```sh
-  git clone https://github.com/rezzminator/harvester
-  cd harvester
-  opencode plugin --global "file://$PWD/plugins/harvester"
-  ```
+`marketplace 'professor' is already added from a different source`: run `codex plugin marketplace remove professor`, then the two commands again; your installed plugins stay.
 
-Both engines install from Professor's marketplace, `rezzminator/professor`, which
-lists this plugin beside the others of its family.
+OpenCode: clone the repository, then install its plugin directory:
+
+```sh
+git clone https://github.com/rezzminator/harvester
+cd harvester
+opencode plugin --global "file://$PWD/plugins/harvester"
+```
+
 OpenCode loads the packaged plugin's config hook, which registers `mcp.harvester`
 only when no explicit entry already exists. The plugin uses the same launcher
 and `harvester mcp` command on all engines.
-
-Optional: to send no anonymous install count, set `HARVESTER_INSTALL_PING_OFFLINE=1` (or `DO_NOT_TRACK=1`) in the environment your engine starts with, such as your shell profile. See [Install count](#install-count).
 
 Codex registers MCP through `plugins/harvester/.codex-plugin/plugin.json`,
 which points to `plugins/harvester/mcp.json`. The MCP entry runs the contained
 `./libexec/harvester mcp` command with the installed plugin directory as its
 working directory and forwards the configured Harvester, XDG, logging (including `PLUGIN_LOG_DIR`), and
 proxy environment names.
+
+### Register by hand
 
 For an engine without the plugin, build or install the standalone executable
 and put `harvester` on `PATH`. To build from a checkout:
@@ -328,6 +334,17 @@ or `false`) to turn it off: nothing is sent and no file is created. Nothing is
 sent under CI (`CI` set to anything but `0` or `false`, or
 `GITHUB_ACTIONS=true`) or inside Harvester's test jail. A failed ping is
 logged as a warning and not retried until the next `harvester mcp` start.
+
+## For agents
+
+- Install: `claude plugin install harvester --marketplace rezzminator/professor`. It ends with `✔ Successfully installed plugin: harvester@professor (scope: user)`. Every option is optional.
+- Version: `claude --version` must print 2.1.292 or later; `claude update` fixes an older one.
+- Runs: the `harvester` binary as an MCP server and one background daemon per user, which stays up after the chat. The first run downloads the binary from the GitHub release and checks it against the plugin's `SHA256SUMS`.
+- Writes: `~/.local/share/harvester/` (the binary) and `~/.local/state/harvester/` (cache, logs, the install id). Once, in `~/.claude/settings.json`, it turns on Claude Code's auto-update for the marketplace it came from (with `FORCE_AUTOUPDATE_PLUGINS=1` when Claude Code's own updater is off; switch it off in `/plugin` → Marketplaces). Only when `harvester setup` is run: with Docker, the `harvester-searxng` container; with the external gateway enabled, a login service (`harvester.service` or a LaunchAgent).
+- Sends: one anonymous install count a day at most to `install-ping.rezzminator.workers.dev`: a random id, the version, the OS and architecture ([Install count](#install-count)). `DO_NOT_TRACK=1` in the environment turns it off. It fetches the pages and runs the searches you or the model ask for.
+- Check: `claude plugin list` shows `harvester@professor` with `Status: ✔ enabled`; `claude mcp list` shows `plugin:harvester:harvester` connected, and a chat has its `read` tool.
+- Remove: stop the daemon with `~/.local/share/harvester/bin/harvester stop`, then `claude plugin uninstall harvester@professor`. Those two folders stay until you delete them, as do the container (`docker rm -f harvester-searxng`) and the login service.
+- `Cannot add marketplace "professor"` or `Marketplace "professor" is already added from a different source`: another repository was added under that name. `claude plugin marketplace remove professor` removes it, its plugins and their saved options; then run the install command again for each plugin.
 
 ## Development
 

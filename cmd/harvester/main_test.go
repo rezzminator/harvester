@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io/fs"
 	"net"
 	"net/http"
@@ -30,6 +31,10 @@ import (
 
 func TestMain(m *testing.M) {
 	if os.Getenv("HARVESTER_TEST_MAIN") == "1" {
+		go func() {
+			<-testjail.RunnerDone()
+			os.Exit(1)
+		}()
 		main()
 	}
 	os.Exit(testjail.Run(m))
@@ -130,17 +135,96 @@ func TestHarvesterExternalGatewayServesHarvesterBehindAuthOnly(t *testing.T) {
 	}
 }
 
-func TestHarvesterExternalGatewayReportsBindFailure(t *testing.T) {
+// A taken gateway port is a quiet success only when a healthy harvester gateway holds it.
+func TestHarvesterExternalGatewayBindFailure(t *testing.T) {
+	for _, row := range []struct {
+		name   string
+		holder func(config.Runtime) http.Handler // nil: the port accepts and never answers
+		code   int
+	}{
+		{name: "silent holder", code: 1},
+		{name: "another service", code: 1, holder: func(config.Runtime) http.Handler {
+			return http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { fmt.Fprint(w, `{"status":"ok","auth":true}`) })
+		}},
+		{name: "healthy harvester", code: 0, holder: func(runtime config.Runtime) http.Handler {
+			remote, server, err := daemon.NewGateway(runtime)
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = remote.Close() })
+			return server.Handler
+		}},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			listener, err := net.Listen("tcp", "127.0.0.1:0")
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer listener.Close()
+			runtime := externalRuntime(t)
+			runtime.Config.Harvester.External.Port = listener.Addr().(*net.TCPAddr).Port
+			if row.holder != nil {
+				holder := &http.Server{Handler: row.holder(runtime), ReadHeaderTimeout: time.Second}
+				go func() { _ = holder.Serve(listener) }()
+				defer holder.Close()
+			}
+			var stdout, stderr bytes.Buffer
+			code := serveGateway(context.Background(), runtime, &stdout, &stderr)
+			if code != row.code || strings.Contains(stderr.String(), "address already in use") != (row.code == 1) || stdout.Len() != 0 {
+				t.Fatalf("code=%d want %d stdout=%s stderr=%s", code, row.code, stdout.String(), stderr.String())
+			}
+		})
+	}
+}
+
+// A holder that leaves between the refused bind and the probe frees the port: this daemon takes it.
+func TestHarvesterExternalGatewayTakesAPortItsHolderLeftDuringTheProbe(t *testing.T) {
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer listener.Close()
+	address := listener.Addr().String()
 	runtime := externalRuntime(t)
 	runtime.Config.Harvester.External.Port = listener.Addr().(*net.TCPAddr).Port
+	holder := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/.well-known/oauth-protected-resource/mcp" { // the daemon's probe, not this test's poll
+			_ = listener.Close()
+		}
+		w.Header().Set("Connection", "close")
+		w.WriteHeader(http.StatusNotFound)
+	}), ReadHeaderTimeout: time.Second}
+	go func() { _ = holder.Serve(listener) }()
+	defer holder.Close()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
 	var stdout, stderr bytes.Buffer
-	if code := serveGateway(context.Background(), runtime, &stdout, &stderr); code != 1 || !strings.Contains(stderr.String(), "address already in use") || stdout.Len() != 0 {
-		t.Fatalf("bind failure code=%d stdout=%s stderr=%s", code, stdout.String(), stderr.String())
+	done := make(chan int, 1)
+	go func() { done <- serveGateway(ctx, runtime, &stdout, &stderr) }()
+	client := &http.Client{Transport: &http.Transport{DisableKeepAlives: true}}
+	hung := time.After(testjail.HangLimit)
+	for served := false; !served; {
+		response, err := client.Post("http://"+address+"/mcp", "application/json", strings.NewReader("{}"))
+		if err == nil {
+			served = response.StatusCode == http.StatusUnauthorized
+			_ = response.Body.Close()
+		}
+		select {
+		case code := <-done:
+			t.Fatalf("serve left with code=%d stderr=%s", code, stderr.String())
+		case <-hung:
+			t.Fatalf("the gateway never answered on %s: %v", address, err)
+		case <-time.After(10 * time.Millisecond):
+		}
+	}
+	cancel()
+	select {
+	case code := <-done:
+		if code != 0 {
+			t.Fatalf("code=%d stderr=%s", code, stderr.String())
+		}
+	case <-hung:
+		t.Fatal("serve did not stop")
 	}
 }
 
@@ -294,7 +378,7 @@ func TestCLIStopsOnTerminationWhileAskIsRunning(t *testing.T) {
 	if err := os.WriteFile(source, []byte("fixture evidence"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	script := []byte("#!/bin/sh\nprintf '%s\n' \"$$\" > \"$TEST_ENGINE_PID\"\ncat >/dev/null\nwhile :; do sleep 30; done\n")
+	script := []byte("#!/bin/sh\nprintf '%s\n' \"$$\" > \"$TEST_ENGINE_PID\"\ncat >/dev/null\nwhile kill -0 \"$HARVESTER_TEST_RUNNER\" 2>/dev/null; do sleep 0.2; done\n")
 	if err := testjail.WriteExecutable(binary, script, 0700); err != nil {
 		t.Fatal(err)
 	}

@@ -59,6 +59,7 @@ type admission struct {
 	// handingOff: a successor takes the endpoint; until draining the local calls
 	// already on their way here are still admitted.
 	handingOff bool
+	serving    int // admitted calls still being answered
 	active     sync.WaitGroup
 }
 
@@ -74,8 +75,14 @@ func (g *admission) handler(next http.Handler) http.Handler {
 			w.Header().Set("Connection", "close") // the client's next call dials the successor
 		}
 		g.active.Add(1)
+		g.serving++
 		g.Unlock()
 		defer g.active.Done()
+		defer func() {
+			g.Lock()
+			g.serving--
+			g.Unlock()
+		}()
 		next.ServeHTTP(w, r)
 	})
 }
@@ -383,6 +390,25 @@ func serve(ctx context.Context, runtime config.Runtime, drainWindow, handoffWind
 		resources = append(resources, remote.Close)
 		external, err := net.Listen("tcp", server.Addr)
 		if err != nil {
+			// Daemons of two state folders each hold their own lock and share this port: the loser of that
+			// start leaves quietly when a healthy harvester gateway holds it.
+			if errors.Is(err, syscall.EADDRINUSE) {
+				bounded, cancel := context.WithTimeout(ctx, probeTimeout)
+				holderErr := remote.HeldBy(bounded, server.Addr)
+				cancel()
+				if holderErr == nil {
+					obs.Logger(ctx).Info("harvester daemon leaves: a healthy harvester gateway already holds its port", "addr", server.Addr)
+					return nil
+				}
+				// The holder may have left between the bind and the probe (a handoff closes its listeners first).
+				if again, retryErr := net.Listen("tcp", server.Addr); retryErr == nil {
+					external, err = again, nil
+				} else {
+					err = errors.Join(err, holderErr)
+				}
+			}
+		}
+		if err != nil {
 			return fmt.Errorf("listen external gateway %s: %w", server.Addr, err)
 		}
 		server.BaseContext = baseContext
@@ -394,6 +420,13 @@ func serve(ctx context.Context, runtime config.Runtime, drainWindow, handoffWind
 	for index, server := range servers {
 		go func(server *http.Server, listener net.Listener) { done <- server.Serve(listener) }(server, listeners[index])
 	}
+	// A gateway daemon is still reached by its remote clients without the local socket.
+	var lost <-chan string
+	if !status.Gateway {
+		watching, stopWatching := context.WithCancel(ctx)
+		defer stopWatching()
+		lost = watchEndpoint(watching, gate, socket, socketInfo)
+	}
 	var serveErr error
 	handingOff := false
 	select {
@@ -403,6 +436,14 @@ func serve(ctx context.Context, runtime config.Runtime, drainWindow, handoffWind
 		handingOff = gate.handingOff
 		gate.Unlock()
 	case serveErr = <-done:
+	case reason := <-lost:
+		// A row in a level file would recreate a deleted state folder: with it and the log folder gone, stderr only.
+		_, stateErr := os.Lstat(paths.StateRoot(runtime.Paths.Home))
+		_, logErr := os.Lstat(paths.LogDir(runtime.Paths.Home))
+		if errors.Is(stateErr, os.ErrNotExist) && errors.Is(logErr, os.ErrNotExist) {
+			obs.DropFiles()
+		}
+		obs.Logger(ctx).Warn("harvester daemon ends: no client can reach it, " + reason)
 	}
 	if errors.Is(serveErr, http.ErrServerClosed) {
 		serveErr = nil

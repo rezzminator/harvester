@@ -262,7 +262,7 @@ func TestEnsureNoticesExecutableReplacementDuringVersionCheck(t *testing.T) {
 	t.Setenv("HARVESTER_VERSION_TEST_ENTERED", entered)
 	t.Setenv("HARVESTER_VERSION_TEST_RELEASE", release)
 	blocked := strings.Replace(string(script), "  printf 'harvester", `  : > "$HARVESTER_VERSION_TEST_ENTERED"
-  while [ ! -e "$HARVESTER_VERSION_TEST_RELEASE" ]; do sleep 0.01; done
+  while [ ! -e "$HARVESTER_VERSION_TEST_RELEASE" ] && kill -0 "$HARVESTER_TEST_RUNNER" 2>/dev/null; do sleep 0.01; done
   printf 'harvester`, 1)
 	if err := testjail.WriteExecutable(installed, []byte(blocked), 0700); err != nil {
 		t.Fatal(err)

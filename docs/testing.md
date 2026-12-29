@@ -3,7 +3,10 @@
 Run checks on the host from the Harvester module root, as CI runs them on its
 Linux and macOS runners; `internal/testjail` gives every test package its own
 home, state and environment, so no test reads the operator's configuration or
-state.
+state. A child or helper a test starts ends by itself once its test runner is
+gone, however it died (`testjail.RunnerDone`; a shell
+helper watches `$HARVESTER_TEST_RUNNER`): a killed
+runner runs no cleanup.
 
 From the Harvester module root, run:
 

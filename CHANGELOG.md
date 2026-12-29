@@ -2,6 +2,21 @@
 
 Every release of harvester. Versions follow [semantic versioning](https://semver.org); each release is the `main` commit tagged `v<version>`, with a GitHub release.
 
+## [0.8.0] — 2026-12-29
+
+### Added
+
+- The README has a section for agents, and `llms.txt` points at it: the command, the minimum version, what the plugin runs, writes and sends, how to check it and how to remove it.
+
+### Changed
+
+- One command installs the plugin: `claude plugin install harvester --marketplace rezzminator/professor`. This repository's own marketplace is now named `harvester` (was `professor`), so it no longer blocks the `professor` one, or the other way round. An install made from this repository's address keeps updating. A machine that added this repository as `professor` earlier is still refused when it adds the family: `claude plugin marketplace remove professor` clears it, removing those plugins and their saved options, then install again.
+
+### Fixed
+
+- A `harvester serve` that finds the external gateway's port already held by a healthy harvester gateway of the same public URL leaves with success instead of exit 1; any other holder of the port stays an error, now naming what it answered.
+- A background daemon nothing can reach any more ends by itself: about a minute after its socket is gone or belongs to another daemon, once no call is being served. The external gateway's daemon never does. A daemon started by the stdio proxy now runs in its own state folder, not in the caller's; a relative `claude.binary` or `codex.binary` holding a `/` therefore resolves beside the configuration file.
+
 ## [0.7.0] — 2026-12-24
 
 ### Added
