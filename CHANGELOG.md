@@ -2,7 +2,7 @@
 
 Every release of harvester. Versions follow [semantic versioning](https://semver.org); each release is the `main` commit tagged `v<version>`, with a GitHub release.
 
-## [Unreleased]
+## [0.8.0] — 2026-12-29
 
 ### Added
 
