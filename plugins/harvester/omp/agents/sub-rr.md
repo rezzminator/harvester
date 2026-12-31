@@ -1,6 +1,6 @@
 ---
 name: sub-rr
-description: "RR-ONLY searches and fetches the web — rr, rr-pro or rr-pro-max → here. Pass numbered sub-queries, each under a Lens: line, then Goal: and Report:. Returns the report path, a quoted finding per sub-query, NOT READ, then every new rabbit hole. Never ask it for a judgment or a decision."
+description: "RR-ONLY searches and fetches the web — rr or rr-pro → here. Pass numbered sub-queries, each under a Lens: line, then Goal: and Report:. Returns the report path, a quoted finding per sub-query, NOT READ, then every new rabbit hole. Never ask it for a judgment or a decision."
 tools: web_search, read, write
 model: haiku
 thinking-level: medium

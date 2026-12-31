@@ -8,8 +8,11 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/rezzminator/harvester/internal/clock"
 )
 
 // TestSearchLiteratureRefusesAnUnknownType: type is any, paper or book.
@@ -64,6 +67,7 @@ func TestSearchLiteratureTypeRoundTrips(t *testing.T) {
 // nothing, and the other sources' candidates stay.
 func TestSearchLiteratureNamesAFailedSource(t *testing.T) {
 	service := newTestService(t, Runtime{})
+	service.resolver.Clock = noSleepClock{clock.Real}
 	service.resolver.Client = &http.Client{Transport: findRoundTrip(func(r *http.Request) (int, string) {
 		switch r.URL.Host {
 		case "api.semanticscholar.org":
@@ -95,6 +99,11 @@ func TestSearchLiteratureNamesAFailedSource(t *testing.T) {
 		t.Fatalf("text does not name every source's status:\n%s", text)
 	}
 }
+
+// noSleepClock passes every pause between tries at once.
+type noSleepClock struct{ clock.Clock }
+
+func (noSleepClock) Sleep(ctx context.Context, _ time.Duration) error { return ctx.Err() }
 
 type findRoundTrip func(*http.Request) (int, string)
 

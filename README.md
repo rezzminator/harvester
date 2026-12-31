@@ -129,16 +129,15 @@ The MCP specification sets no limit and no continuation for a tool call;
 
 ## Research agents
 
-RR stands for research and report. The plugin brings five agents that dig
+RR stands for research and report. The plugin brings four agents that dig
 through the web and hand back a report with a quote behind each statement:
 
 | Agent | Use | Model |
 | --- | --- | --- |
 | `rr` | a question that takes more than one search: maps its knowledge areas, sends diggers, writes the report | Sonnet, medium |
 | `rr-pro` | the same with more diggers and rounds | Opus, medium |
-| `rr-pro-max` | the same with the most diggers and no limit on rounds | Opus, medium |
 | `rr-mini` | reads known websites and returns a summary of what they say | Haiku, high |
-| `sub-rr` | the digger of `rr`, `rr-pro` and `rr-pro-max`; no other agent calls it | Haiku, medium |
+| `sub-rr` | the digger of `rr` and `rr-pro`; no other agent calls it | Haiku, medium |
 
 A run's report and its diggers' notes go into `.professor/RR/` in the folder
 the chat works in.
@@ -368,7 +367,7 @@ logged as a warning and not retried until the next `harvester mcp` start.
 - Install: `claude plugin install harvester --marketplace rezzminator/professor`. It ends with `✔ Successfully installed plugin: harvester@professor (scope: user)`. Every option is optional.
 - Version: `claude --version` must print 2.1.292 or later; `claude update` fixes an older one.
 - Runs: the `harvester` binary as an MCP server and one background daemon per user, which stays up after the chat. The first run downloads the binary from the GitHub release and checks it against the plugin's `SHA256SUMS`.
-- Writes: `~/.local/share/harvester/` (the binary) and `~/.local/state/harvester/` (cache, logs, the install id). Once, in `~/.claude/settings.json`, it turns on Claude Code's auto-update for the marketplace it came from (with `FORCE_AUTOUPDATE_PLUGINS=1` when Claude Code's own updater is off; switch it off in `/plugin` → Marketplaces). Only when `harvester setup` is run: with Docker, the `harvester-searxng` container; with the external gateway enabled, a login service (`harvester.service` or a LaunchAgent).
+- Writes: `~/.local/share/harvester/` (the binary) and `~/.local/state/harvester/` (cache, logs, the install id, Project Gutenberg's catalogue). Once, in `~/.claude/settings.json`, it turns on Claude Code's auto-update for the marketplace it came from (with `FORCE_AUTOUPDATE_PLUGINS=1` when Claude Code's own updater is off; switch it off in `/plugin` → Marketplaces). Only when `harvester setup` is run: with Docker, the `harvester-searxng` container; with the external gateway enabled, a login service (`harvester.service` or a LaunchAgent).
 - Sends: one anonymous install count a day at most to `install-ping.rezzminator.workers.dev`: a random id, the version, the OS and architecture ([Install count](#install-count)). `DO_NOT_TRACK=1` in the environment turns it off. It fetches the pages and runs the searches you or the model ask for.
 - Check: `claude plugin list` shows `harvester@professor` with `Status: ✔ enabled`; `claude mcp list` shows `plugin:harvester:harvester` connected, and a chat has its `read` tool.
 - Remove: stop the daemon with `~/.local/share/harvester/bin/harvester stop`, then `claude plugin uninstall harvester@professor`. Those two folders stay until you delete them, as do the container (`docker rm -f harvester-searxng`) and the login service.

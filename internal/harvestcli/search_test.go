@@ -2,6 +2,7 @@ package harvestcli
 
 import (
 	"bytes"
+	"compress/gzip"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -12,16 +13,27 @@ import (
 )
 
 // fakeDiscovery routes every search_literature source to a fixture: OpenAlex
-// answers one paper, every other source answers an empty object. It returns a
+// answers one paper, every other source answers empty. It returns a
 // pointer to the number of services built, so a refused flag proves no search
 // ran.
 func fakeDiscovery(t *testing.T) *int {
 	t.Helper()
+	var catalogue bytes.Buffer
+	packed := gzip.NewWriter(&catalogue)
+	if _, err := io.WriteString(packed, "Text#,Type,Issued,Title,Language,Authors,Subjects,LoCC,Bookshelves\n"); err != nil {
+		t.Fatal(err)
+	}
+	if err := packed.Close(); err != nil {
+		t.Fatal(err)
+	}
 	built := 0
 	client := &http.Client{Transport: roundTripper(func(r *http.Request) (*http.Response, error) {
 		body := `{}`
 		if r.URL.Host == "api.openalex.org" {
 			body = `{"results":[{"doi":"https://doi.org/10.1038/nature14539","display_name":"Deep learning","publication_year":2015}]}`
+		}
+		if r.URL.Host == "www.gutenberg.org" {
+			body = catalogue.String()
 		}
 		return &http.Response{
 			StatusCode: http.StatusOK,

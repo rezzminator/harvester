@@ -185,15 +185,11 @@ func (r *Resolver) semanticScholar(ctx context.Context, client *http.Client, doi
 			PMC   string `json:"PubMedCentral"`
 		} `json:"externalIds"`
 	}
-	headers := map[string]string{}
-	if key := strings.TrimSpace(r.SemanticScholarAPIKey); key != "" {
-		headers["x-api-key"] = key
-	}
 	if err := getJSONWithHeaders(
 		ctx,
 		client,
 		"https://api.semanticscholar.org/graph/v1/paper/DOI:"+url.PathEscape(doi)+"?fields=openAccessPdf,externalIds",
-		headers,
+		r.semanticScholarHeaders(),
 		&data,
 	); err != nil {
 		return nil, err

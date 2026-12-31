@@ -2,6 +2,7 @@ package harvest
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
 	"math"
@@ -86,7 +87,6 @@ func (r *Resolver) searchLiteratureWithin(
 		{nameCrossref, 1, r.findCrossref},
 		{nameSemanticScholar, 1, r.findSemanticScholar},
 		{nameOpenLibrary, 1, r.findOpenLibrary},
-		{nameGutendex, 1, r.findGutendex},
 	} {
 		searches = append(
 			searches,
@@ -101,27 +101,28 @@ func (r *Resolver) searchLiteratureWithin(
 			},
 		)
 	}
-	for _, optional := range []struct {
+	for _, source := range []struct {
 		name, label string
 		enabled     bool
 		search      func(context.Context, string, int) ([]Candidate, error)
 	}{
+		{nameGutenberg, "project gutenberg", true, r.findGutenberg},
 		{nameBookMirror, "ipfs-catalog", r.configuredProviderBase(sourceIPFSCatalog) != "", r.ipfsCatalogSearch},
 		{nameBookMirror, "md5-catalog", r.configuredProviderBase(sourceMD5Catalog) != "", r.md5CatalogSearch},
 		{"Google Scholar", "google scholar", strings.TrimSpace(r.GoogleScholarURL) != "", r.googleScholar},
 	} {
-		if !optional.enabled {
+		if !source.enabled {
 			continue
 		}
 		searches = append(
 			searches,
 			workSearch{
-				optional.name,
-				searchLiteratureCore(kind, optional.name),
+				source.name,
+				searchLiteratureCore(kind, source.name),
 				func(ctx context.Context) ([]Candidate, string) {
-					candidates, err := optional.search(ctx, query, limit)
+					candidates, err := source.search(ctx, query, limit)
 					if err != nil {
-						log.Printf("harvest: %s discovery failed for %s: %v", optional.label, query, err)
+						log.Printf("harvest: %s discovery failed for %s: %v", source.label, query, err)
 						return nil, redactFailureText(err.Error())
 					}
 					return candidates, ""
@@ -139,7 +140,7 @@ func (r *Resolver) searchLiteratureWithin(
 	order := make([]string, 0)
 	for _, part := range parts {
 		for _, candidate := range part {
-			if candidate.URL == "" {
+			if candidate.URL == "" || !ofWorkKind(candidate, kind) {
 				continue
 			}
 			prior, found := best[candidate.URL]
@@ -197,7 +198,7 @@ const (
 	nameCrossref        = "Crossref"
 	nameSemanticScholar = "Semantic Scholar"
 	nameOpenLibrary     = "Open Library"
-	nameGutendex        = "Gutendex"
+	nameGutenberg       = "Project Gutenberg"
 	nameBookMirror      = "book mirror"
 )
 
@@ -210,9 +211,22 @@ func searchLiteratureCore(kind, source string) bool {
 	case kindPaper:
 		return paper
 	case kindBook:
-		return source == nameOpenLibrary || source == nameGutendex || source == nameBookMirror
+		return source == nameOpenLibrary || source == nameGutenberg || source == nameBookMirror
 	}
 	return paper || source == nameOpenLibrary
+}
+
+// ofWorkKind reports whether candidate is of the asked-for kind, before the
+// answer is cut to its limit: the other kind would take the places.
+func ofWorkKind(candidate Candidate, kind string) bool {
+	isBook := strings.Contains(strings.ToLower(candidate.Kind), kindBook)
+	switch kind {
+	case kindBook:
+		return isBook
+	case kindPaper:
+		return !isBook
+	}
+	return true
 }
 
 func (r *Resolver) findPapers(ctx context.Context, client *http.Client, query string, limit int) []Candidate {
@@ -405,7 +419,10 @@ func (r *Resolver) findCrossref(ctx context.Context, client *http.Client, query 
 }
 
 // findSemanticScholar widens discovery (parity with Python _find_s2): papers with
-// a direct free PDF handle surface fetchable in one step.
+// a direct free PDF handle surface fetchable in one step. It asks the bulk
+// search: the relevance search answers a caller without a key HTTP 429 almost
+// always. The bulk search takes no limit and does not rank by relevance, so
+// the closest titles are picked here, the most cited first among equals.
 func (r *Resolver) findSemanticScholar(ctx context.Context, client *http.Client, query string, limit int) []Candidate {
 	var data struct {
 		Data []struct {
@@ -424,9 +441,18 @@ func (r *Resolver) findSemanticScholar(ctx context.Context, client *http.Client,
 			} `json:"openAccessPdf"`
 		} `json:"data"`
 	}
-	endpoint := "https://api.semanticscholar.org/graph/v1/paper/search?query=" + url.QueryEscape(query) +
-		fmt.Sprintf("&limit=%d", limit) + "&fields=title,url,year,authors,externalIds,openAccessPdf"
-	if err := getJSON(ctx, client, endpoint, &data); err != nil {
+	endpoint := "https://api.semanticscholar.org/graph/v1/paper/search/bulk?query=" + url.QueryEscape(query) +
+		"&sort=citationCount:desc&fields=title,url,year,authors,externalIds,openAccessPdf"
+	var err error
+	for try := 1; ; try++ {
+		err = getJSONWithHeaders(ctx, client, endpoint, r.semanticScholarHeaders(), &data)
+		var status httpStatusError
+		if try == semanticScholarTries || !errors.As(err, &status) || status != http.StatusTooManyRequests ||
+			r.nowClock().Sleep(ctx, semanticScholarPause) != nil {
+			break
+		}
+	}
+	if err != nil {
 		log.Printf("harvest: search_literature semantic-scholar search failed for %q: %v", query, err)
 		return nil
 	}
@@ -466,5 +492,20 @@ func (r *Resolver) findSemanticScholar(ctx context.Context, client *http.Client,
 			Authors: strings.Join(names, ", "),
 		})
 	}
-	return out
+	sort.SliceStable(out, func(i, j int) bool { return out[i].Match > out[j].Match })
+	return out[:min(len(out), limit)]
+}
+
+// Callers without a key share one rate limit, so a 429 there passes within
+// seconds: ten queries of ten succeeded by the fourth try.
+const (
+	semanticScholarTries = 5
+	semanticScholarPause = time.Second
+)
+
+func (r *Resolver) semanticScholarHeaders() map[string]string {
+	if key := strings.TrimSpace(r.SemanticScholarAPIKey); key != "" {
+		return map[string]string{"x-api-key": key}
+	}
+	return nil
 }

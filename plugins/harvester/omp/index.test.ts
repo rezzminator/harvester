@@ -67,10 +67,10 @@ test("the leads are the agents that may spawn sub-rr, and every agent file is a 
 	for (const [name, text] of agents) assert.match(text, new RegExp(`^---\nname: ${name}\n`));
 });
 
-test("rr-pro and rr-pro-max differ from rr only in name, description, model and budget", () => {
+test("rr-pro differs from rr only in name, description, model and budget", () => {
 	const common = (name: string) => agents.get(name)!.replace(/^(name|description|model): .*$/gm, "$1").replace(/^## Budget\n[^]*?(?=^## )/m, "");
 	assert.notEqual(common("rr"), agents.get("rr"));
-	for (const name of ["rr-pro", "rr-pro-max"]) assert.equal(common(name), common("rr"));
+	assert.equal(common("rr-pro"), common("rr"));
 });
 
 test("omp's coding rules leave the prompts of the research agents alone", () => {

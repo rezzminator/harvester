@@ -16,8 +16,7 @@
       "to": "one targeted WebSearch against",
       "agents": [
         "rr",
-        "rr-pro",
-        "rr-pro-max"
+        "rr-pro"
       ]
     },
     {
@@ -25,8 +24,7 @@
       "to": "`mcp__plugin_harvester_harvester__search_literature` beside it",
       "agents": [
         "rr",
-        "rr-pro",
-        "rr-pro-max"
+        "rr-pro"
       ]
     },
     {
@@ -34,8 +32,7 @@
       "to": "WebFetch for a page, each call carrying the footer below; `mcp__plugin_harvester_harvester__read` with `publications` for a paper, PDF or document identifier",
       "agents": [
         "rr",
-        "rr-pro",
-        "rr-pro-max"
+        "rr-pro"
       ]
     },
     {
@@ -43,8 +40,7 @@
       "to": "or the fetch model reporting no match on a long page",
       "agents": [
         "rr",
-        "rr-pro",
-        "rr-pro-max"
+        "rr-pro"
       ]
     },
     {
@@ -52,8 +48,7 @@
       "to": "Prefix each description with the group it owns. Every digger of the round goes in ONE message.",
       "agents": [
         "rr",
-        "rr-pro",
-        "rr-pro-max"
+        "rr-pro"
       ]
     },
     {
@@ -61,8 +56,7 @@
       "to": "Diggers run in the background and the harness re-invokes you as each one reports: after spawning, end your message with one line naming what you wait for. As each digger reports, the message answering it Reads its report:",
       "agents": [
         "rr",
-        "rr-pro",
-        "rr-pro-max"
+        "rr-pro"
       ]
     },
     {
@@ -70,8 +64,7 @@
       "to": "Waiting costs nothing; a call to pass the time — an idle agent, a poll, a no-op — re-bills your whole context.",
       "agents": [
         "rr",
-        "rr-pro",
-        "rr-pro-max"
+        "rr-pro"
       ]
     },
     {
@@ -79,8 +72,7 @@
       "to": "one WebFetch per source page, its facts as a numbered list:",
       "agents": [
         "rr",
-        "rr-pro",
-        "rr-pro-max"
+        "rr-pro"
       ]
     },
     {
@@ -88,8 +80,7 @@
       "to": "## WebFetch footer\n\nIn every step-1 WebFetch prompt, ask",
       "agents": [
         "rr",
-        "rr-pro",
-        "rr-pro-max"
+        "rr-pro"
       ]
     },
     {

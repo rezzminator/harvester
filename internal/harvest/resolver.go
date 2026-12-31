@@ -12,6 +12,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/rezzminator/harvester/internal/clock"
 )
 
 type Candidate struct {
@@ -41,6 +43,10 @@ type Resolver struct {
 	DOIViewerURL          string
 	MD5CatalogURL         string
 	GoogleScholarURL      string
+	// GutenbergCatalog is the file Project Gutenberg's catalogue is kept in;
+	// "" fetches it for every search.
+	GutenbergCatalog string
+	Clock            clock.Clock
 }
 
 type doabMetadata struct {
@@ -143,7 +149,16 @@ func (h *Harvester) resolver() *Resolver {
 		DOIViewerURL:          h.settings.doiViewerURL,
 		MD5CatalogURL:         h.settings.md5CatalogURL,
 		GoogleScholarURL:      h.settings.googleScholarURL,
+		GutenbergCatalog:      h.settings.gutenbergCatalog,
+		Clock:                 h.clock,
 	}
+}
+
+func (r *Resolver) nowClock() clock.Clock {
+	if r.Clock != nil {
+		return r.Clock
+	}
+	return clock.Real
 }
 
 func (r *Resolver) ResolveDOI(ctx context.Context, doi string) ([]Candidate, error) {

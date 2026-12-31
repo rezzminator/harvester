@@ -6,7 +6,6 @@ import (
 	"log"
 	"net/http"
 	"net/url"
-	"sort"
 	"strings"
 )
 
@@ -88,36 +87,19 @@ func (r *Resolver) ResolveBook(ctx context.Context, query string) ([]Candidate, 
 			}
 		}
 	}
-	// Gutendex is useful for public-domain title searches and has no key.
 	if NormalizeISBN(query) == "" {
-		var data struct {
-			Results []struct {
-				Title     string            `json:"title"`
-				Copyright bool              `json:"copyright"`
-				Formats   map[string]string `json:"formats"`
-			} `json:"results"`
-		}
-		if err := getJSON(ctx, client, "https://gutendex.com/books?search="+url.QueryEscape(query), &data); err != nil {
+		books, err := r.gutenbergSearch(ctx, query, gutenbergResolveLimit)
+		if err != nil {
 			noteFailure(sourceGutenberg, err)
-		} else {
-			for _, book := range data.Results {
-				if book.Copyright {
-					continue
-				}
-				link, kind := preferredTextFormat(book.Formats)
-				if link != "" {
-					out = append(
-						out,
-						Candidate{
-							URL:      link,
-							Source:   sourceGutenberg,
-							Priority: candidatePriority(sourceGutenberg, "", "", kind),
-							Kind:     kind,
-							Title:    book.Title,
-						},
-					)
-				}
-			}
+		}
+		for _, book := range books {
+			out = append(out, Candidate{
+				URL:      book.url(),
+				Source:   sourceGutenberg,
+				Priority: candidatePriority(sourceGutenberg, "", "", kindHTML),
+				Kind:     kindHTML,
+				Title:    book.title,
+			})
 		}
 	}
 	// OpenLibrary index -> Internet Archive full text, with the oracle's
@@ -311,9 +293,6 @@ func (r *Resolver) ResolveBook(ctx context.Context, query string) ([]Candidate, 
 	return sortCandidates(out), nil
 }
 
-// findOpenLibrary and findGutendex are two search_literature sources, not one: Gutendex
-// often answers in 25-45 s, and sharing one source with it cost Open Library's
-// one-second answer at every search_literature deadline.
 func (r *Resolver) findOpenLibrary(ctx context.Context, client *http.Client, query string, limit int) []Candidate {
 	var openLibrary struct {
 		Docs []struct {
@@ -359,70 +338,6 @@ func (r *Resolver) findOpenLibrary(ctx context.Context, client *http.Client, que
 		}
 	}
 	return out
-}
-
-func (r *Resolver) findGutendex(ctx context.Context, client *http.Client, query string, _ int) []Candidate {
-	out := []Candidate{}
-	var gutendex struct {
-		Results []struct {
-			Title     string `json:"title"`
-			Copyright bool   `json:"copyright"`
-			Authors   []struct {
-				Name string `json:"name"`
-			} `json:"authors"`
-			Formats map[string]string `json:"formats"`
-		} `json:"results"`
-	}
-	if err := getJSON(ctx, client, "https://gutendex.com/books?search="+url.QueryEscape(query), &gutendex); err == nil {
-		for _, book := range gutendex.Results[:min(len(gutendex.Results), 3)] {
-			if book.Copyright {
-				continue
-			}
-			handle, _ := preferredTextFormat(book.Formats)
-			if handle == "" {
-				continue
-			}
-			authors := make([]string, 0, len(book.Authors))
-			for _, author := range book.Authors {
-				authors = append(authors, author.Name)
-			}
-			out = append(
-				out,
-				Candidate{
-					URL:     handle,
-					Source:  sourceGutenberg,
-					Kind:    kindBook,
-					Title:   book.Title,
-					Authors: formatAuthors(authors),
-					Free:    "pd",
-					Match:   roundMatch(titleMatch(query, book.Title)),
-				},
-			)
-		}
-	}
-	return out
-}
-
-func preferredTextFormat(formats map[string]string) (string, string) {
-	for _, prefix := range []string{mediaTypeHTML, mediaTypePlain} {
-		keys := make([]string, 0)
-		for mime := range formats {
-			if strings.HasPrefix(mime, prefix) {
-				keys = append(keys, mime)
-			}
-		}
-		sort.Strings(keys)
-		for _, mime := range keys {
-			if formats[mime] != "" {
-				kind := kindHTML
-				if prefix == mediaTypePlain {
-					kind = kindTXT
-				}
-				return formats[mime], kind
-			}
-		}
-	}
-	return "", ""
 }
 
 // hathitrust resolves an ISBN to FULL VIEW (public-domain) volumes only;

@@ -255,13 +255,16 @@ type Options struct {
 	GoogleBooksAPIKey     string
 	CoreAPIKey            string
 	SemanticScholarAPIKey string
-	SearXNGURL            string
-	BraveAPIKey           string
-	IPFSCatalogURL        string
-	DOIViewerURL          string
-	MD5CatalogURL         string
-	GoogleScholarURL      string
-	DisableSearch         bool
+	// GutenbergCatalog is the file Project Gutenberg's catalogue is kept in;
+	// "" fetches it for every book lookup.
+	GutenbergCatalog string
+	SearXNGURL       string
+	BraveAPIKey      string
+	IPFSCatalogURL   string
+	DOIViewerURL     string
+	MD5CatalogURL    string
+	GoogleScholarURL string
+	DisableSearch    bool
 	// SearchAvailable tells the ladder's own failure messages whether the
 	// `search_web` tool exists to recommend. It is the caller's SearchEnabled(SearchOptions{...})
 	// verdict, not re-derived here: the adapter already resolved
@@ -287,6 +290,7 @@ type settings struct {
 	doiViewerURL       string
 	md5CatalogURL      string
 	googleScholarURL   string
+	gutenbergCatalog   string
 	disableSearch      bool
 	searchAvailable    bool
 	browser            bool
@@ -454,6 +458,7 @@ func New(options Options) (*Harvester, error) {
 		doiViewerURL:       doiViewerURL,
 		md5CatalogURL:      md5CatalogURL,
 		googleScholarURL:   googleScholarURL,
+		gutenbergCatalog:   options.GutenbergCatalog,
 		disableSearch:      options.DisableSearch,
 		searchAvailable:    options.SearchAvailable,
 		browser:            options.BrowserRung != nil && *options.BrowserRung,

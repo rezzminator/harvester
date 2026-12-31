@@ -172,6 +172,8 @@ func NewConfiguredHarvester(version string, runtime Runtime) (*Service, error) {
 		DOIViewerURL:     runtime.DOIViewerURL,
 		MD5CatalogURL:    runtime.MD5CatalogURL,
 		GoogleScholarURL: runtime.GoogleScholarURL,
+		GutenbergCatalog: paths.GutenbergCatalog(runtime.Home),
+		Clock:            runtime.Clock,
 	}
 	service := &Service{
 		server:    server,
@@ -279,6 +281,7 @@ func newHarvester(runtime Runtime) (*harvest.Harvester, *harvestpy.Converter, er
 		GoogleBooksAPIKey:     runtime.GoogleBooksAPIKey,
 		CoreAPIKey:            runtime.CoreAPIKey,
 		SemanticScholarAPIKey: runtime.SemanticScholarAPIKey,
+		GutenbergCatalog:      paths.GutenbergCatalog(runtime.Home),
 		DOIMirrorURL:          runtime.DOIMirrorURL,
 		IPFSCatalogURL:        runtime.IPFSCatalogURL,
 		DOIViewerURL:          runtime.DOIViewerURL,

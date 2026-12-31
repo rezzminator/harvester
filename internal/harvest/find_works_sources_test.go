@@ -26,7 +26,7 @@ func TestFindWorksNamesAFailedSource(t *testing.T) {
 		}
 		return response(r, http.StatusOK, "application/json", `{}`), nil
 	})}
-	found, err := (&Resolver{Client: client}).FindWorksReport(context.Background(), "Deep learning", 8)
+	found, err := (&Resolver{Client: client, Clock: newPacingClock()}).FindWorksReport(context.Background(), "Deep learning", 8)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -59,7 +59,7 @@ func TestFindWorksEverySourceFailedIsAnError(t *testing.T) {
 	if err == nil {
 		t.Fatalf("FindWorks = %+v, nil error; want every failed source named", candidates)
 	}
-	for _, name := range []string{"OpenAlex", "arXiv", "Crossref", "Semantic Scholar", "Open Library", "Gutendex", "HTTP 503"} {
+	for _, name := range []string{"OpenAlex", "arXiv", "Crossref", "Semantic Scholar", "Open Library", "Project Gutenberg", "HTTP 503"} {
 		if !strings.Contains(err.Error(), name) {
 			t.Errorf("error %q does not name %s", err, name)
 		}
@@ -123,14 +123,14 @@ func TestFindWorksAnswersWithinItsDeadline(t *testing.T) {
 	}
 }
 
-// slowGutendexClient answers every paper source and Open Library at once with
-// one record each; Gutendex answers only once the test ends, deaf to cancellation.
+// slowGutenbergClient answers every paper source and Open Library at once with
+// one record each; Project Gutenberg answers only once the test ends, deaf to cancellation.
 // slowHost, when set, is held the same way.
-func slowGutendexClient(t *testing.T, slowHost string) *http.Client {
+func slowGutenbergClient(t *testing.T, slowHost string) *http.Client {
 	release := make(chan struct{})
 	t.Cleanup(func() { close(release) })
 	return &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
-		if r.URL.Host == "gutendex.com" || r.URL.Host == slowHost {
+		if r.URL.Host == gutenbergHost || r.URL.Host == slowHost {
 			<-release
 			return response(r, http.StatusOK, "application/json", `{}`), nil
 		}
@@ -147,20 +147,20 @@ func slowGutendexClient(t *testing.T, slowHost string) *http.Client {
 }
 
 // TestFindWorksFinishesEarlyOnceTheCoreAnswered: the core answered at once and
-// only Gutendex runs long. The call returns within the core's time plus the
-// grace, not at the deadline, and names Gutendex timed_out with the
+// only Project Gutenberg runs long. The call returns within the core's time plus the
+// grace, not at the deadline, and names Project Gutenberg timed_out with the
 // early-finish text, apart from the deadline's.
 func TestFindWorksFinishesEarlyOnceTheCoreAnswered(t *testing.T) {
 	t.Parallel()
 	const grace = 200 * time.Millisecond
-	found, err := (&Resolver{Client: slowGutendexClient(t, "")}).searchLiteratureWithin(
+	found, err := (&Resolver{Client: slowGutenbergClient(t, "")}).searchLiteratureWithin(
 		context.Background(), "Deep learning", 1, "", testjail.HangLimit, grace)
 	if err != nil {
 		t.Fatal(err)
 	}
-	got := sourceNamed(found, "Gutendex")
+	got := sourceNamed(found, "Project Gutenberg")
 	if got.Status != SourceTimedOut || got.Error != searchLiteratureNotWaitedText {
-		t.Fatalf("Gutendex = %+v, want timed_out %q", got, searchLiteratureNotWaitedText)
+		t.Fatalf("Project Gutenberg = %+v, want timed_out %q", got, searchLiteratureNotWaitedText)
 	}
 }
 
@@ -178,8 +178,8 @@ func TestFindWorksEarlyFinishFollowsTheKind(t *testing.T) {
 	}{
 		{"paper, slow Open Library", kindPaper, "openlibrary.org", "Open Library", searchLiteratureNotWaitedText, 8, true},
 		{"paper, slow Crossref", kindPaper, "api.crossref.org", "Crossref", "deadline", 8, false},
-		{"book, slow Gutendex", kindBook, "", "Gutendex", "deadline", 8, false},
-		{"any, fewer than limit", "", "", "Gutendex", "deadline", 5, false},
+		{"book, slow Project Gutenberg", kindBook, "", "Project Gutenberg", "deadline", 8, false},
+		{"any, fewer than limit", "", "", "Project Gutenberg", "deadline", 5, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -189,7 +189,7 @@ func TestFindWorksEarlyFinishFollowsTheKind(t *testing.T) {
 				deadline = testjail.HangLimit
 			}
 			start := time.Now()
-			found, err := (&Resolver{Client: slowGutendexClient(t, tc.slowHost)}).searchLiteratureWithin(
+			found, err := (&Resolver{Client: slowGutenbergClient(t, tc.slowHost)}).searchLiteratureWithin(
 				context.Background(), "Deep learning", tc.limit, tc.kind, deadline, grace)
 			elapsed := time.Since(start)
 			if err != nil && tc.early {
@@ -242,5 +242,61 @@ func TestSemanticScholarPaperWithNoFetchableIDKeepsItsPage(t *testing.T) {
 	want := []string{"10.1038/nature14539", "https://www.semanticscholar.org/paper/abc123"}
 	if !slices.Equal(handles, want) {
 		t.Fatalf("handles = %q, want %q", handles, want)
+	}
+}
+
+// TestSemanticScholarRateLimitIsTriedAgain: the pool callers without a key
+// share answers 429 and lets the request through seconds later. The answer is
+// ranked here and cut to the limit, and a configured key travels with it.
+func TestSemanticScholarRateLimitIsTriedAgain(t *testing.T) {
+	t.Parallel()
+	requests := 0
+	client := &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		requests++
+		if got := r.Header.Get("x-api-key"); got != "fixture-key" {
+			t.Errorf("x-api-key = %q, want the configured key", got)
+		}
+		if requests < 3 {
+			return response(r, http.StatusTooManyRequests, "application/json", `{}`), nil
+		}
+		return jsonResponse(r, `{"data":[
+{"title":"Deep learning for the classification of plant leaves","externalIds":{"DOI":"10.1000/leaves"}},
+{"title":"Deep learning","externalIds":{"DOI":"10.1000/cited"}},
+{"title":"Deep learning","externalIds":{"DOI":"10.1000/less-cited"}}]}`), nil
+	})}
+	pacing := newPacingClock()
+	resolver := &Resolver{Clock: pacing, SemanticScholarAPIKey: "fixture-key"}
+	got := resolver.findSemanticScholar(context.Background(), client, "Deep learning", 2)
+	if len(got) != 2 || got[0].URL != "10.1000/cited" || got[1].URL != "10.1000/less-cited" {
+		t.Fatalf("candidates = %+v, want the two exact titles in the answer's order", got)
+	}
+	if want := []time.Duration{semanticScholarPause, semanticScholarPause}; !slices.Equal(pacing.sleeps, want) {
+		t.Fatalf("pauses = %v, want %v", pacing.sleeps, want)
+	}
+}
+
+// TestFindWorksCutsAfterTheKind: two papers rank before the book, and a call
+// for one book still gets it.
+func TestFindWorksCutsAfterTheKind(t *testing.T) {
+	t.Parallel()
+	client := &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		switch r.URL.Host {
+		case "api.openalex.org":
+			return jsonResponse(r, `{"results":[
+{"doi":"https://doi.org/10.1000/a","display_name":"Moby Dick","publication_year":1950},
+{"doi":"https://doi.org/10.1000/b","display_name":"Moby Dick","publication_year":1951}]}`), nil
+		case gutenbergHost:
+			return jsonResponse(r, gutenbergCatalogue(gutenbergWhales...)), nil
+		}
+		return jsonResponse(r, `{}`), nil
+	})}
+	for kind, want := range map[string]string{
+		kindBook:  "https://www.gutenberg.org/cache/epub/3000/pg3000-images.html",
+		kindPaper: "10.1000/a",
+	} {
+		found, err := (&Resolver{Client: client}).FindWorksReportFor(context.Background(), "Moby Dick", 1, kind)
+		if err != nil || len(found.Candidates) != 1 || found.Candidates[0].URL != want {
+			t.Errorf("%s = %+v, %v; want %s", kind, found.Candidates, err, want)
+		}
 	}
 }

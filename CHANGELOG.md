@@ -2,6 +2,22 @@
 
 Every release of harvester. Versions follow [semantic versioning](https://semver.org); each release is the `main` commit tagged `v<version>`, with a GitHub release.
 
+## [Unreleased]
+
+### Changed
+
+- Public-domain books come from Project Gutenberg's own catalogue, kept in the state folder and renewed weekly, in place of Gutendex, which stopped answering.
+- `ask` on Claude Code uses Haiku 5.5 when no model is configured.
+
+### Removed
+
+- The `rr-pro-max` agent. `rr-pro` is the deepest research tier.
+
+### Fixed
+
+- `search_literature` gets answers from Semantic Scholar without an API key: it asks the search door that still serves callers without one, and tries again when it is told to slow down. A configured key now goes with the search too.
+- `search_literature` with `type` book or paper fills its answer up to the limit; works of the other type no longer take places in it.
+
 ## [0.8.0] — 2026-12-29
 
 ### Added

@@ -125,10 +125,6 @@ func (service *Service) SearchLiterature(ctx context.Context, input FindInput) (
 	}
 	out := make([]WorkCandidate, 0, len(candidates))
 	for _, candidate := range candidates {
-		isBook := strings.Contains(strings.ToLower(candidate.Kind), workTypeBook)
-		if (workType == workTypeBook && !isBook) || (workType == workTypePaper && isBook) {
-			continue
-		}
 		out = append(out, WorkCandidate{
 			Handle: candidate.URL, Title: candidate.Title, Authors: candidate.Authors, Year: candidate.Year,
 			Type: candidate.Kind, IDs: workIDs(candidate.URL), OpenAccess: candidate.Free != "",

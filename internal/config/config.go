@@ -164,7 +164,7 @@ func LoadRuntime(path string) (Runtime, error) {
 	if err != nil {
 		return Runtime{}, fmt.Errorf("resolve config path: %w", err)
 	}
-	config := Config{Path: path, Harvester: DefaultHarvester(), Claude: Claude{Binary: "claude"}, Codex: Codex{Binary: "codex"}, Ask: AskConfig{Engine: engine.Codex, Prefs: map[engine.ID]EnginePrefs{engine.Claude: {Model: "claude-haiku-4-5", Effort: "low"}, engine.Codex: {Model: "gpt-5.6-luna", Effort: "low"}}}}
+	config := Config{Path: path, Harvester: DefaultHarvester(), Claude: Claude{Binary: "claude"}, Codex: Codex{Binary: "codex"}, Ask: AskConfig{Engine: engine.Codex, Prefs: map[engine.ID]EnginePrefs{engine.Claude: {Model: "claude-haiku-5-5", Effort: "low"}, engine.Codex: {Model: "gpt-5.6-luna", Effort: "low"}}}}
 	if err := loadHarvester(&config, home); err != nil {
 		return Runtime{}, err
 	}

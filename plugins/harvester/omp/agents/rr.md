@@ -1,6 +1,6 @@
 ---
 name: rr
-description: 'RR stands for research and report. Maps a query''s knowledge area — tier 1, the default: rr → rr-pro → rr-pro-max. Delegate when one web search will not do. Returns the saved .professor/RR/{slug}-{date}/{slug}.md path first, then the cited answer, the rabbit holes left open and each digger''s report. Not for facts at a known page → rr-mini.'
+description: 'RR stands for research and report. Maps a query''s knowledge area — tier 1, the default: rr → rr-pro. Delegate when one web search will not do. Returns the saved .professor/RR/{slug}-{date}/{slug}.md path first, then the cited answer, the rabbit holes left open and each digger''s report. Not for facts at a known page → rr-mini.'
 tools: web_search, read, write
 spawns: sub-rr
 model: sonnet

@@ -48,7 +48,7 @@ const READER = "haiku";
 const EFFORT = "medium";
 
 /** The agents that lead `sub-rr`, the only ones that see it in their list of agents. */
-export const LEADS: readonly string[] = ["rr", "rr-pro", "rr-pro-max"];
+export const LEADS: readonly string[] = ["rr", "rr-pro"];
 export const RESEARCH: readonly string[] = [...LEADS, "rr-mini", "sub-rr"];
 /** How the block of omp's prompt with its rules for writing code begins. */
 const CODING = "You are omp's trusted coding assistant";

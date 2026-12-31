@@ -44,6 +44,12 @@ func StateRoot(home string) string {
 func PythonRoot(home string) string        { return filepath.Join(StateRoot(home), "python") }
 func AskRoot(home string) string           { return filepath.Join(StateRoot(home), "ask") }
 func HarvesterCacheDir(home string) string { return filepath.Join(StateRoot(home), "cache") }
+
+// GutenbergCatalog is Project Gutenberg's catalogue as find_works last fetched it.
+func GutenbergCatalog(home string) string {
+	return filepath.Join(StateRoot(home), "gutenberg", "pg_catalog.csv.gz")
+}
+
 func Resolve() (Values, error) {
 	home, err := Home()
 	if err != nil {

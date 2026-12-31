@@ -8,68 +8,6 @@ import (
 	"testing"
 )
 
-func TestPreferredTextFormatPrefersHTMLOverPlainAndSortsMIMEKeys(t *testing.T) {
-	t.Parallel()
-	cases := []struct {
-		name     string
-		formats  map[string]string
-		wantURL  string
-		wantKind string
-	}{
-		{
-			name: "html beats plain text when both present",
-			formats: map[string]string{
-				"text/plain; charset=utf-8": "https://g.example/book.txt",
-				"text/html; charset=utf-8":  "https://g.example/book.html",
-			},
-			wantURL:  "https://g.example/book.html",
-			wantKind: "html",
-		},
-		{
-			name:     "plain text used when no html present",
-			formats:  map[string]string{"text/plain; charset=utf-8": "https://g.example/book.txt"},
-			wantURL:  "https://g.example/book.txt",
-			wantKind: "txt",
-		},
-		{
-			name: "lexicographically first matching html MIME wins",
-			formats: map[string]string{
-				"text/html; charset=us-ascii": "https://g.example/ascii.html",
-				"text/html; charset=utf-8":    "https://g.example/utf8.html",
-			},
-			wantURL:  "https://g.example/ascii.html",
-			wantKind: "html",
-		},
-		{
-			name:     "no text formats yields nothing",
-			formats:  map[string]string{"application/epub+zip": "https://g.example/book.epub"},
-			wantURL:  "",
-			wantKind: "",
-		},
-		{
-			name:     "empty-string value for the matching MIME is skipped",
-			formats:  map[string]string{"text/html; charset=utf-8": ""},
-			wantURL:  "",
-			wantKind: "",
-		},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			gotURL, gotKind := preferredTextFormat(tc.formats)
-			if gotURL != tc.wantURL || gotKind != tc.wantKind {
-				t.Fatalf(
-					"preferredTextFormat(%#v) = (%q, %q), want (%q, %q)",
-					tc.formats,
-					gotURL,
-					gotKind,
-					tc.wantURL,
-					tc.wantKind,
-				)
-			}
-		})
-	}
-}
-
 // TestResolveBookOrdersISBNCandidatesByPriorityAndDedupes drives ResolveBook
 // through a fake transport (no network) for an ISBN query and pins the
 // candidate shape and priority ordering: two same-priority Internet Archive
@@ -270,8 +208,8 @@ func TestResolveBookDetailFailureIsNamed(t *testing.T) {
 				return jsonResponse(r, `[{"uuid":"0b5e","name":"An Open Book"}]`), nil
 			case strings.Contains(r.URL.Path, "/rest/items/"):
 				return nil, errors.New("provider unreachable")
-			case r.URL.Host == "gutendex.com":
-				return jsonResponse(r, `{"results":[]}`), nil
+			case r.URL.Host == gutenbergHost:
+				return jsonResponse(r, gutenbergCatalogue()), nil
 			case r.URL.Host == "openlibrary.org":
 				return jsonResponse(r, `{"docs":[]}`), nil
 			}
@@ -291,11 +229,8 @@ func TestResolveBookDetailFailureIsNamed(t *testing.T) {
 func TestResolveBookPartialFailureStillReturnsCandidates(t *testing.T) {
 	t.Parallel()
 	client := &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
-		if strings.Contains(r.URL.Host, "gutendex.com") {
-			return jsonResponse(
-				r,
-				`{"results":[{"title":"A Public Domain Book","copyright":false,"formats":{"text/html":"https://gutendex.example/book.html"}}]}`,
-			), nil
+		if r.URL.Host == gutenbergHost {
+			return jsonResponse(r, gutenbergCatalogue(`42,Text,2001-01-01,A Public Domain Book,en,,,,`)), nil
 		}
 		return nil, errors.New("provider unreachable")
 	})}
@@ -305,7 +240,7 @@ func TestResolveBookPartialFailureStillReturnsCandidates(t *testing.T) {
 		t.Fatalf("ResolveBook with a partial success returned an error: %v", err)
 	}
 	if len(candidates) != 1 || candidates[0].Source != sourceGutenberg {
-		t.Fatalf("candidates = %#v, want the one gutendex candidate", candidates)
+		t.Fatalf("candidates = %#v, want the one Project Gutenberg candidate", candidates)
 	}
 }
 

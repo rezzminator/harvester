@@ -37,8 +37,8 @@ func TestLegacyFindWorksMergesPaperArxivAndBookDiscovery(t *testing.T) {
 			return `<feed><entry><title>A Mathematical Theory of Communication</title><id>http://arxiv.org/abs/2401.00001v1</id></entry></feed>`
 		case strings.Contains(u, "openlibrary.org/search.json"):
 			return `{"docs":[{"title":"A Mathematical Theory of Communication","author_name":["Fixture Author"],"first_publish_year":1950,"isbn":["9780000000000"],"ebook_access":"public"},{"key":"/works/OL1W","title":"A Mathematical Theory of Communication","author_name":["Fixture Author"],"first_publish_year":1949,"ebook_access":"public"}]}`
-		case strings.Contains(u, "gutendex.com"):
-			return `{"results":[{"title":"A Mathematical Theory of Communication","copyright":false,"authors":[{"name":"Fixture Author"}],"formats":{"text/plain; charset=utf-8":"https://public.example.test/book.txt","text/html":"https://public.example.test/book.html"}}]}`
+		case strings.Contains(u, gutenbergHost):
+			return gutenbergCatalogue(`42,Text,2001-01-01,A Mathematical Theory of Communication,en,"Author, Fixture",,,`)
 		case strings.Contains(u, "library.oapen.org/rest/search"):
 			return `[]`
 		case strings.Contains(u, "directory.doabooks.org/rest/search"):
@@ -52,11 +52,11 @@ func TestLegacyFindWorksMergesPaperArxivAndBookDiscovery(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := map[string]bool{
-		"10.1002/exact":                         false,
-		"https://arxiv.org/pdf/2401.00001v1":    false,
-		"isbn:9780000000000":                    false,
-		"https://openlibrary.org/works/OL1W":    false,
-		"https://public.example.test/book.html": false,
+		"10.1002/exact":                                            false,
+		"https://arxiv.org/pdf/2401.00001v1":                       false,
+		"isbn:9780000000000":                                       false,
+		"https://openlibrary.org/works/OL1W":                       false,
+		"https://www.gutenberg.org/cache/epub/42/pg42-images.html": false,
 	}
 	for _, candidate := range got {
 		if _, ok := want[candidate.URL]; ok {
