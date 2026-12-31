@@ -313,6 +313,10 @@ func (r *Resolver) arxivByTitle(ctx context.Context, client *http.Client, title 
 		if len(titleMatch) > 1 && len(idMatch) > 1 {
 			name := strings.TrimSpace(space.ReplaceAllString(titleMatch[1], " "))
 			if titleSimilarity(title, name) >= .6 {
+				authors := []string{}
+				for _, author := range regexp.MustCompile(`(?is)<author>\s*<name>(.*?)</name>`).FindAllStringSubmatch(part, -1) {
+					authors = append(authors, strings.TrimSpace(author[1]))
+				}
 				return []Candidate{
 					{
 						URL:      "https://arxiv.org/pdf/" + strings.TrimSpace(idMatch[1]),
@@ -321,6 +325,7 @@ func (r *Resolver) arxivByTitle(ctx context.Context, client *http.Client, title 
 						Kind:     kindPDF,
 						Free:     accessGreen,
 						Title:    name,
+						Authors:  formatAuthors(authors),
 					},
 				}
 			}

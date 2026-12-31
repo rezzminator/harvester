@@ -178,7 +178,7 @@ type workSearch struct {
 
 // gatherWorks runs every search at once and waits until each answered or ctx
 // ended. Once every core search finished and the answers hold at least
-// minCandidates distinct records, it waits grace for the rest. A search still
+// minCandidates distinct works, it waits grace for the rest. A search still
 // running at the end is named timed_out — with the grace's text, the deadline
 // it was given, or the caller's cancellation — never dropped; it is left to see
 // ctx's cancellation and exit on its own.
@@ -223,7 +223,7 @@ func gatherWorks(
 		}
 		return parts, sources
 	}
-	distinct := map[string]bool{}
+	gathered := []Candidate{}
 	var settled <-chan struct{} // the grace, armed once the core finished
 	graceScope, endGrace := context.WithCancel(context.Background())
 	defer endGrace()
@@ -236,10 +236,10 @@ func gatherWorks(
 			}
 			for _, candidate := range got.candidates {
 				if candidate.URL != "" {
-					distinct[candidate.URL] = true
+					gathered = append(gathered, candidate)
 				}
 			}
-			if hasCore && settled == nil && coreLeft == 0 && len(distinct) >= minCandidates {
+			if hasCore && settled == nil && coreLeft == 0 && len(mergeWorks(gathered)) >= minCandidates {
 				settled = graceAfter(graceScope, grace)
 			}
 		case <-settled:

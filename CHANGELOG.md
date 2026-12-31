@@ -17,6 +17,7 @@ Every release of harvester. Versions follow [semantic versioning](https://semver
 
 - `search_literature` gets answers from Semantic Scholar without an API key: it asks the search door that still serves callers without one, and tries again when it is told to slow down. A configured key now goes with the search too.
 - `search_literature` with `type` book or paper fills its answer up to the limit; works of the other type no longer take places in it.
+- `search_literature` lists a paper once when sources know it under different handles, such as its conference DOI and its arXiv preprint. Crossref and arXiv results now name their authors.
 
 ## [0.8.0] — 2026-12-29
 

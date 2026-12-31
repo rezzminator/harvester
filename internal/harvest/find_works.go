@@ -136,25 +136,13 @@ func (r *Resolver) searchLiteratureWithin(
 		minCandidates = limit
 	}
 	parts, sources := gatherWorks(ctx, searches, deadline, grace, minCandidates)
-	best := map[string]Candidate{}
-	order := make([]string, 0)
+	out := []Candidate{}
 	for _, part := range parts {
 		for _, candidate := range part {
-			if candidate.URL == "" || !ofWorkKind(candidate, kind) {
-				continue
-			}
-			prior, found := best[candidate.URL]
-			if !found {
-				order = append(order, candidate.URL)
-			}
-			if !found || candidate.Match > prior.Match {
-				best[candidate.URL] = candidate
+			if candidate.URL != "" && ofWorkKind(candidate, kind) {
+				out = append(out, candidate)
 			}
 		}
-	}
-	out := make([]Candidate, 0, len(order))
-	for _, handle := range order {
-		out = append(out, best[handle])
 	}
 	free := map[string]bool{
 		"pd":         true,
@@ -181,6 +169,7 @@ func (r *Resolver) searchLiteratureWithin(
 		}
 		return false
 	})
+	out = mergeWorks(out)
 	if len(out) > limit {
 		out = out[:limit]
 	}
@@ -373,6 +362,10 @@ func (r *Resolver) findCrossref(ctx context.Context, client *http.Client, query 
 			Items []struct {
 				DOI    string   `json:"DOI"`
 				Title  []string `json:"title"`
+				Author []struct {
+					Given  string `json:"given"`
+					Family string `json:"family"`
+				} `json:"author"`
 				Issued struct {
 					DateParts [][]int `json:"date-parts"`
 				} `json:"issued"`
@@ -385,7 +378,7 @@ func (r *Resolver) findCrossref(ctx context.Context, client *http.Client, query 
 	// select asks for only the fields ranked below: a whole work record per row
 	// is Crossref's slow path, and a slow answer is a timed-out one.
 	endpoint := r.withContact("https://api.crossref.org/works?query.bibliographic="+url.QueryEscape(query)+
-		fmt.Sprintf("&rows=%d&select=DOI,title,issued", limit), "mailto")
+		fmt.Sprintf("&rows=%d&select=DOI,title,author,issued", limit), "mailto")
 	out := []Candidate{}
 	if err := getJSON(ctx, client, endpoint, &data); err != nil {
 		// An outage is not an empty shelf — name it instead of returning a
@@ -410,9 +403,13 @@ func (r *Resolver) findCrossref(ctx context.Context, client *http.Client, query 
 		if len(item.Issued.DateParts) > 0 && len(item.Issued.DateParts[0]) > 0 {
 			year = item.Issued.DateParts[0][0]
 		}
+		authors := make([]string, 0, len(item.Author))
+		for _, author := range item.Author {
+			authors = append(authors, strings.TrimSpace(author.Given+" "+author.Family))
+		}
 		out = append(out, Candidate{
 			URL: doi, Source: sourceCrossref, Kind: kindPaper, Title: title,
-			Year: year, Match: match,
+			Authors: formatAuthors(authors), Year: year, Match: match,
 		})
 	}
 	return out
