@@ -1,0 +1,9 @@
+{
+  "name": "harvester-omp",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "omp": {
+    "extensions": ["./index.ts"]
+  }
+}

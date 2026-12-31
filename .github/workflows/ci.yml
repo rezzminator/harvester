@@ -19,6 +19,9 @@ permissions:
 env:
   # The pinned Node, one place both check legs read; Go comes from go.mod.
   NODE_VERSION: "22"
+  # engine-sync writes the Claude Code agents `make agents-check` compares
+  # against; the same commit in check.yml and ci.yml.
+  ENGINE_SYNC_REF: "90cac5f062496dba34ab6d1a64ed6f19c04f6c27"
 
 jobs:
   check:
@@ -38,7 +41,9 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ env.NODE_VERSION }}
-      - name: leak scan, format, build, vet, test, races, OpenCode registration hook, version and release assets
+      - name: install engine-sync
+        run: go install "github.com/rezzminator/engine-sync/cmd/engine-sync@${ENGINE_SYNC_REF}" && echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+      - name: leak scan, format, build, vet, test, races, OpenCode registration hook, omp extension, agent render, version and release assets
         # A fork's pull request gets no secrets: its leak scan runs the structural patterns only.
         env:
           LEAK_TERMS_CONTENT: ${{ secrets.LEAK_TERMS }}

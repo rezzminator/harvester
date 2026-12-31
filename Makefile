@@ -20,7 +20,7 @@ print(f"release: version {version} moves past main's {base}")
 endef
 export VERSION_PAST
 
-.PHONY: release-check check leak release
+.PHONY: release-check check agents agents-check leak release
 
 release-check: check release
 
@@ -30,9 +30,17 @@ check:
 	test -z "$$unformatted" || { printf '%s\n' "$$unformatted"; exit 1; }
 	go build ./... && go vet ./... && go test -timeout 0 ./...
 	CGO_ENABLED=1 go test -timeout 0 -race ./internal/harvest ./internal/harvestmcp
-	$(NODE) node --test plugins/harvester/opencode.test.mjs
+	$(NODE) node --test plugins/harvester/opencode.test.mjs plugins/harvester/omp/index.test.ts
+	$(MAKE) --no-print-directory agents-check
 	scripts/release-check.sh
 	$(MAKE) --no-print-directory leak
+
+# The Claude Code agents from the omp ones, by engine-sync (on PATH, or $ENGINE_SYNC).
+agents:
+	scripts/agents-render.sh
+
+agents-check:
+	scripts/agents-render.sh --check
 
 # LEAK_TERMS names the terms file (CI writes the secret to one); unset, scripts/leak-terms.txt.
 leak: SHELL := bash

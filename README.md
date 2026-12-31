@@ -6,6 +6,7 @@
 
 - [Commands](#commands)
   - [Read output](#read-output)
+- [Research agents](#research-agents)
 - [Install](#install)
   - [Codex and OpenCode](#codex-and-opencode)
   - [Register by hand](#register-by-hand)
@@ -125,6 +126,33 @@ change them:
 The MCP specification sets no limit and no continuation for a tool call;
 `offset` is harvester's own, after the reference fetch server's
 `start_index`.
+
+## Research agents
+
+RR stands for research and report. The plugin brings five agents that dig
+through the web and hand back a report with a quote behind each statement:
+
+| Agent | Use | Model |
+| --- | --- | --- |
+| `rr` | a question that takes more than one search: maps its knowledge areas, sends diggers, writes the report | Sonnet, medium |
+| `rr-pro` | the same with more diggers and rounds | Opus, medium |
+| `rr-pro-max` | the same with the most diggers and no limit on rounds | Opus, medium |
+| `rr-mini` | reads known websites and returns a summary of what they say | Haiku, high |
+| `sub-rr` | the digger of `rr`, `rr-pro` and `rr-pro-max`; no other agent calls it | Haiku, medium |
+
+A run's report and its diggers' notes go into `.professor/RR/` in the folder
+the chat works in.
+
+- **Claude Code:** the plugin's own agents, `harvester:rr` and so on.
+- **omp:** `plugins/harvester/omp/` is an omp extension package with the agents
+  and two tools, `harvest` (with `ask`: a small fast model answers a question
+  against each source) and `find_works`. Name the folder with
+  `omp --extension {folder}` or in omp's `extensions` setting; Professor's
+  `pfm install` puts it in place by itself. It also takes `sub-rr` out of every
+  agent list but those of its three callers.
+- **Codex and OpenCode:** through
+  [engine-sync](https://github.com/rezzminator/engine-sync), which compiles a
+  Claude Code plugin's agents for both.
 
 ## Install
 
@@ -350,8 +378,14 @@ logged as a warning and not retried until the next `harvester mcp` start.
 
 Run the build, vet, and test checks from the module root as described in
 [Testing](docs/testing.md). `plugins/harvester/` contains the native manifests,
-OpenCode config hook, and launcher; the launcher verifies release assets
+OpenCode config hook, omp extension, research agents, and launcher; the launcher verifies release assets
 against `SHA256SUMS` and installs the versioned binary under `HARVESTER_HOME`.
 A binary already in place is run as it is; `HARVESTER_VERIFY_BINARY=1`, for an
 installer, first checks it against `SHA256SUMS` and replaces a local build of
 the same version with the release's.
+
+The research agents are written once, for omp, in
+`plugins/harvester/omp/agents/`. `make agents` has engine-sync write the Claude
+Code versions in `plugins/harvester/agents/` from them; `make check` fails when
+the two differ. engine-sync is needed for these two commands only, at the commit
+`ENGINE_SYNC_REF` in `.github/workflows/check.yml` names.

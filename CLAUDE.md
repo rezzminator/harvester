@@ -24,6 +24,8 @@ Where Vocabulary or Runtime disagrees with the code on a path, command or conven
 - testjail: isolated process homes and environment for test packages · `internal/testjail/`
 - install count: `harvester mcp`'s anonymous once-per-UTC-day ping, its `{state}/install-id` and `{state}/install-ping-day` files and opt-outs `$HARVESTER_INSTALL_PING_OFFLINE`, `$DO_NOT_TRACK` · `internal/installping/`
 - plugin: the installable manifests, launcher, doctor script, release checksums and Claude Code commands · `plugins/harvester/`
+- omp extension: the tools `harvest` and `find_works`, `harvest`'s `ask` through omp's own model login, `sub-rr` hidden from all but its callers, omp's coding rules left out of the research agents · `plugins/harvester/omp/index.ts`
+- research agents: rr, rr-pro, rr-pro-max, rr-mini and sub-rr, written for omp in `plugins/harvester/omp/agents/`, the only source; `plugins/harvester/agents/` holds the Claude Code versions engine-sync writes from them · `scripts/agents-render.sh`
 - marketplace: the plugin listings, Claude Code's named `harvester`, Codex's named `professor`, since Codex refuses to upgrade a renamed marketplace · `.claude-plugin/marketplace.json`, `.agents/plugins/marketplace.json`
 - binary home: `${HARVESTER_HOME:-$HOME/.local/share/harvester}`, one `bin/{version}/` per installed release; `harvester mcp` stamps its own version directory as used at start, and `harvester mcp` (in the background) and `harvester setup` remove a version directory, or a staging link `bin/.harvester-link-*`, unused for 7 days; kept always: the running binary's directory, the stable link's target, a directory a live process runs from, every candidate while the process table is unreadable; a missing binary home is never created · `internal/binhome/`
 - launcher: installs a checksum-verified versioned binary into binary home and maintains its stable link `bin/harvester` · `plugins/harvester/libexec/harvester`
@@ -43,6 +45,7 @@ Where Vocabulary or Runtime disagrees with the code on a path, command or conven
 - `harvester doctor [--json] [--skip-conversion]` prints the health rows; `harvester config show` names the search backend in effect on stderr.
 - `harvester doctor --contract [--since RFC3339]` prints one `{ok|WARN|FAIL} {check}: {text}[ — fix: {fix}]` line per check, the format `/harvester:doctor` parses, counting log rows from `--since` (default 24 hours ago); exit 0 once it ran, 2 when it could not; `plugins/harvester/libexec/doctor` execs it from the plugin version's installed binary, or prints one `FAIL binary` line when that binary is missing.
 - `harvester status [--json]` reports pid, version, uptime, endpoint and gateway state; `harvester stop` drains daemon.
+- After an edit in `plugins/harvester/omp/agents/`: `make agents`, never an edit in `plugins/harvester/agents/`. It needs `engine-sync` on `PATH` or in `$ENGINE_SYNC`; CI pins it by `ENGINE_SYNC_REF`, equal in `check.yml` and `ci.yml`.
 - Release inputs: `scripts/release-check.sh`; checksum reproduction: `scripts/release-check.sh --release`.
 - Build assets and refresh the launcher's checksum manifest: `scripts/build-release.sh --write-sums`.
 - Release check: `make release-check`, after `git fetch origin main`, runs every check the release pull request runs: `make check` (the leak gate last), `make release`; `make release` fails on `develop` between releases by design (version not past main's).
@@ -50,7 +53,7 @@ Where Vocabulary or Runtime disagrees with the code on a path, command or conven
 
 ## CI
 
-- `.github/workflows/ci.yml` on every pull request to `main`, never on a push: `check` (format, build, vet, tests, races, the OpenCode hook test, `scripts/release-check.sh`, the leak gate) on Linux and macOS and `release` (the version moved past main's, `scripts/release-check.sh --release`), each a `make` target, and `ci`, green only when every one succeeded; merging it runs `.github/workflows/publish.yml`: `publish` tags `v{version}` and publishes, then `verify` checks the published assets.
+- `.github/workflows/ci.yml` on every pull request to `main`, never on a push: `check` (format, build, vet, tests, races, the OpenCode hook and omp extension tests, the agent render check, `scripts/release-check.sh`, the leak gate) on Linux and macOS and `release` (the version moved past main's, `scripts/release-check.sh --release`), each a `make` target, and `ci`, green only when every one succeeded; merging it runs `.github/workflows/publish.yml`: `publish` tags `v{version}` and publishes, then `verify` checks the published assets.
 
 ## Git
 

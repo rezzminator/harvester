@@ -15,13 +15,15 @@ go build ./...
 go vet ./...
 go test -json ./...
 CGO_ENABLED=1 go test -race ./internal/harvest ./internal/harvestmcp
-node --test plugins/harvester/opencode.test.mjs
+node --test plugins/harvester/opencode.test.mjs plugins/harvester/omp/index.test.ts
+make agents-check
 ```
 
 The JSON test output records which tests ran and any skips. A skipped or
 filtered test is a named gap, not a pass. The race check covers the concurrent
-harvest and MCP packages. The Node test covers the OpenCode config hook without
-installing a package or requiring a registry.
+harvest and MCP packages. The Node tests cover the OpenCode config hook and
+the omp extension without installing a package or requiring a registry.
+`make agents-check` needs `engine-sync` on `PATH`, or named by `ENGINE_SYNC`.
 
 The full check, what done requires and what CI runs as `check`, is
 `make check`: gofmt, then the build, vet and tests above, the race check, the
