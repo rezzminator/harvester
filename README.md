@@ -22,6 +22,8 @@ tools through MCP. Its source packages live in `internal/harvest`,
 
 ## Commands
 
+Use `harvester --help` for the command list and `harvester help <command>`
+or `harvester <command> --help` for usage, even with a broken config.
 The `harvester` executable supports these entry points:
 
 - `harvester [flags] <source>...` reads URLs, files, and publication identifiers.
@@ -136,7 +138,7 @@ through the web and hand back a report with a quote behind each statement:
 | --- | --- | --- |
 | `rr` | a question that takes more than one search: maps its knowledge areas, sends diggers, writes the report | Sonnet, medium |
 | `rr-pro` | the same with more diggers and rounds | Opus, medium |
-| `rr-mini` | reads known websites and returns a summary of what they say | Haiku, high |
+| `rr-mini` | answers questions about known sources with verbatim quotes and URLs | Haiku, high |
 | `sub-rr` | the digger of `rr` and `rr-pro`; no other agent calls it | Haiku, medium |
 
 A run's report and its diggers' notes go into `.professor/RR/` in the folder
@@ -148,7 +150,10 @@ the chat works in.
   against each source) and `find_works`. Name the folder with
   `omp --extension {folder}` or in omp's `extensions` setting; Professor's
   `pfm install` puts it in place by itself. It also takes `sub-rr` out of every
-  agent list but those of its three callers.
+  agent list but those of its two callers. The tools register only if
+  `${HARVESTER_HOME:-$HOME/.local/share/harvester}/bin/harvester` exists at
+  startup. If missing, run `libexec/harvester version` from the installed
+  plugin directory to install the binary, then restart omp.
 - **Codex and OpenCode:** through
   [engine-sync](https://github.com/rezzminator/engine-sync), which compiles a
   Claude Code plugin's agents for both.

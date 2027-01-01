@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"strings"
 
 	"github.com/rezzminator/harvester/internal/cli"
 	"github.com/rezzminator/harvester/internal/config"
@@ -22,10 +23,24 @@ const (
 	searchVerb       = "search"
 	jsonFlag         = "json"
 	maxSources       = 50
-	readUsage        = "usage: harvester [--refresh] [--include-content=false] [--offset N] [--ocr-language latin|zh|ja|ar|ru|he] [--json] [--header 'Name: value']... <url|path|identifier>...\n" +
-		"       harvester download-file [--json] [--header 'Name: value']... <url>...\n" +
-		"       harvester search [--type any|paper|book] [--limit N] [--json] <query>...\n" +
-		"       harvester ask -p <prompt> [--engine claude|codex] [--model MODEL] [--effort EFFORT] [--refresh] <url|path|identifier>..."
+)
+
+// The core's remedies name MCP tools and fields. Translate only diagnostics,
+// never source text, identifiers, queries or paths.
+var cliDiagnostic = strings.NewReplacer(
+	"Give read a web URL in urls, a local path in files, or", "Give harvester a web URL, a local path, or",
+	"handle in publications", "handle",
+	"with `read` (publications)", "with `harvester`",
+	"read in publications", "`harvester`",
+	"read (publications)", "`harvester`",
+	"read (files)", "`harvester`",
+	"read (urls)", "`harvester`",
+	"search_literature", "harvester search",
+	"(search_web, when configured)", "(use a web search)",
+	"download_file", "harvester download-file",
+	"; read reads pages.", ".",
+	"ocr_language", "--ocr-language",
+	"read this item alone with offset ", "read this item alone with --offset ",
 )
 
 // newHarvester builds the configured harvester every verb reads through; a
@@ -71,7 +86,7 @@ func harvesterRuntime(runtime config.Runtime) harvestmcp.Runtime {
 // runRead is the universal read: a URL, local path or identifier routed the
 // way the read tool routes it.
 func runRead(args []string, stdout, stderr io.Writer, runtime config.Runtime) int {
-	flags := cli.NewFlagSet("harvest", readUsage, stderr)
+	flags := cli.NewFlagSet("harvest", cli.Usage(""), stderr)
 	refresh := flags.Bool("refresh", false, "bypass the cache and fetch fresh content")
 	includeContent := flags.Bool(
 		"include-content",
@@ -109,7 +124,7 @@ func runRead(args []string, stdout, stderr io.Writer, runtime config.Runtime) in
 	}
 	ocrLanguage, err := harvest.ParseOCRLang(*ocrLanguageFlag)
 	if err != nil {
-		fmt.Fprintf(stderr, "harvester: --ocr-language: %v\n", err)
+		fmt.Fprintf(stderr, "harvester: %s\n", cliDiagnostic.Replace(err.Error()))
 		return 2
 	}
 	harvester, err := newHarvester(harvesterRuntime(runtime))
@@ -120,6 +135,7 @@ func runRead(args []string, stdout, stderr io.Writer, runtime config.Runtime) in
 	configured := harvesterRuntime(runtime)
 	view := harvestmcp.ReadView{
 		SizeOnly: !*includeContent, InlineCap: configured.MaxInlineChars, Budget: configured.MaxResultBytes,
+		Diagnostic: cliDiagnostic.Replace,
 	}
 	results := make([]harvest.Result, 0, len(sources))
 	for _, source := range sources {
@@ -172,6 +188,12 @@ func jsonResults(
 ) []harvest.JSONResult {
 	out := harvest.JSONResults(results)
 	for index := range out {
+		if out[index].Error != "" {
+			out[index].Error = cliDiagnostic.Replace(out[index].Error)
+		}
+		for i, gap := range out[index].Gaps {
+			out[index].Gaps[i] = cliDiagnostic.Replace(gap)
+		}
 		if failed[index] || sizeOnly {
 			continue
 		}

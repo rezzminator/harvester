@@ -31,13 +31,20 @@ func ParseFlags(flags *flag.FlagSet, args []string) (int, bool) {
 // ParseFlagsAnywhere accepts flags before or after positional arguments.
 func ParseFlagsAnywhere(flags *flag.FlagSet, args []string) ([]string, int, bool) {
 	positional := make([]string, 0, 2)
+	// FlagSet.Parse consumes --. Separate its tail before parsing again
+	// after each positional, or the second literal can become a flag.
+	var literals []string
+	if end := OptionIndex(args, "--"); end >= 0 {
+		literals = args[end+1:]
+		args = args[:end]
+	}
 	for {
 		if code, ok := ParseFlags(flags, args); !ok {
 			return nil, code, false
 		}
 		rest := flags.Args()
 		if len(rest) == 0 {
-			return positional, 0, true
+			return append(positional, literals...), 0, true
 		}
 		positional = append(positional, rest[0])
 		args = rest[1:]

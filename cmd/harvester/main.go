@@ -9,7 +9,6 @@ import (
 	"io"
 	"os"
 	"os/signal"
-	"slices"
 	"syscall"
 	"time"
 
@@ -49,15 +48,18 @@ func main() {
 }
 
 func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.Writer) (code int) {
-	if len(args) > 0 && (args[0] == "version" || args[0] == "--version") {
+	if code, handled := cli.Help(args, stdout, stderr); handled {
+		return code
+	}
+	if args[0] == "version" || args[0] == "--version" {
 		if len(args) != 1 {
-			fmt.Fprintln(stderr, "usage: harvester version")
+			fmt.Fprintln(stderr, cli.Usage("version"))
 			return 2
 		}
 		fmt.Fprintln(stdout, "harvester", version)
 		return 0
 	}
-	if len(args) > 0 && args[0] == "config" && len(args) == 2 && args[1] == "path" {
+	if args[0] == "config" && len(args) == 2 && args[1] == "path" {
 		home, err := paths.Home()
 		if err != nil {
 			fmt.Fprintln(stderr, "harvester config:", err)
@@ -66,7 +68,7 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 		fmt.Fprintln(stdout, config.Path(home))
 		return 0
 	}
-	if len(args) > 0 && args[0] == "doctor" && slices.Contains(args[1:], "--contract") {
+	if args[0] == "doctor" && cli.OptionIndex(args[1:], "--contract") >= 0 {
 		// Before the runtime load and the log: the contract mode reports a broken config and writes no row.
 		return doctor.Contract(args[1:], stdout, stderr, version, time.Now())
 	}
@@ -78,105 +80,103 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 	runtime.Version = version
 	ctx, closeLog := obs.OpenLog(ctx, obs.Settings{Cmd: "harvester", Version: version, Stderr: stderr})
 	defer func() { closeLog(code) }()
-	if len(args) > 0 {
-		switch args[0] {
-		case "mcp":
-			if len(args) != 1 {
-				fmt.Fprintln(stderr, "usage: harvester mcp")
-				return 2
-			}
-			installping.Start(ctx, installping.Settings{Version: version})
-			pruneBinaries(ctx, runtime.Paths.Home)
-			err := serveStdio(ctx, runtime, stdin, stdout, stderr)
-			if errors.Is(err, context.Canceled) {
-				return 0
-			}
-			if err != nil {
-				fmt.Fprintln(stderr, "harvester mcp:", err)
-				return 1
-			}
+	switch args[0] {
+	case "mcp":
+		if len(args) != 1 {
+			fmt.Fprintln(stderr, cli.Usage("mcp"))
+			return 2
+		}
+		installping.Start(ctx, installping.Settings{Version: version})
+		pruneBinaries(ctx, runtime.Paths.Home)
+		err := serveStdio(ctx, runtime, stdin, stdout, stderr)
+		if errors.Is(err, context.Canceled) {
 			return 0
-		case "serve":
-			if len(args) != 1 {
-				fmt.Fprintln(stderr, "usage: harvester serve")
-				return 2
+		}
+		if err != nil {
+			fmt.Fprintln(stderr, "harvester mcp:", err)
+			return 1
+		}
+		return 0
+	case "serve":
+		if len(args) != 1 {
+			fmt.Fprintln(stderr, cli.Usage("serve"))
+			return 2
+		}
+		return serveGateway(ctx, runtime, stdout, stderr)
+	case "status":
+		if len(args) > 2 || (len(args) == 2 && args[1] != "--json") {
+			fmt.Fprintln(stderr, cli.Usage("status"))
+			return 2
+		}
+		status, err := daemon.Status(ctx, runtime)
+		if err != nil {
+			if len(args) == 2 {
+				_ = json.NewEncoder(stdout).Encode(map[string]any{"running": false, "error": err.Error()})
 			}
-			return serveGateway(ctx, runtime, stdout, stderr)
-		case "status":
-			if len(args) > 2 || (len(args) == 2 && args[1] != "--json") {
-				fmt.Fprintln(stderr, "usage: harvester status [--json]")
-				return 2
-			}
-			status, err := daemon.Status(ctx, runtime)
-			if err != nil {
-				if len(args) == 2 {
-					_ = json.NewEncoder(stdout).Encode(map[string]any{"running": false, "error": err.Error()})
-				}
+			fmt.Fprintln(stderr, "harvester status:", err)
+			return 1
+		}
+		status.ConfigDigest = ""
+		if len(args) == 2 {
+			if err := json.NewEncoder(stdout).Encode(status); err != nil {
 				fmt.Fprintln(stderr, "harvester status:", err)
 				return 1
 			}
-			status.ConfigDigest = ""
-			if len(args) == 2 {
-				if err := json.NewEncoder(stdout).Encode(status); err != nil {
-					fmt.Fprintln(stderr, "harvester status:", err)
-					return 1
-				}
-			} else {
-				fmt.Fprintf(stdout, "harvester pid=%d version=%s uptime=%.1fs endpoint=%s gateway=%t draining=%t\n", status.PID, status.Version, status.UptimeSeconds, status.Endpoint, status.Gateway, status.Draining)
-			}
-			if status.CleanupError != "" {
-				fmt.Fprintln(stderr, "harvester status:", status.CleanupError)
-				return 1
-			}
-			return 0
-		case "replace-daemon":
-			if len(args) > 2 || (len(args) == 2 && args[1] != "--json") {
-				fmt.Fprintln(stderr, "usage: harvester replace-daemon [--json]")
-				return 2
-			}
-			return replaceDaemon(ctx, runtime, len(args) == 2, stdout, stderr)
-		case "stop":
-			if len(args) != 1 {
-				fmt.Fprintln(stderr, "usage: harvester stop")
-				return 2
-			}
-			if err := daemon.Stop(ctx, runtime); err != nil {
-				fmt.Fprintln(stderr, "harvester stop:", err)
-				return 1
-			}
-			fmt.Fprintln(stdout, "harvester stopped")
-			return 0
-		case "setup":
-			flags := cli.NewFlagSet("setup", "usage: harvester setup [--offline]", stderr)
-			offline := flags.Bool("offline", false, "provision from local caches without downloads")
-			rest, code, ok := cli.ParseFlagsAnywhere(flags, args[1:])
-			if !ok {
-				return code
-			}
-			if len(rest) != 0 {
-				flags.Usage()
-				return 2
-			}
-			return setup.Run(ctx, runtime, *offline, stdout, stderr)
-		case "doctor":
-			return doctor.Run(args[1:], stdout, stderr, runtime)
-		case "config":
-			if len(args) != 2 || args[1] != "show" {
-				fmt.Fprintln(stderr, "usage: harvester config path|show")
-				return 2
-			}
-			data, err := config.MarshalHarvester(runtime.Config.Harvester, true)
-			if err != nil {
-				fmt.Fprintln(stderr, "harvester config:", err)
-				return 1
-			}
-			fmt.Fprintln(stdout, string(data))
-			// stdout stays harvester.config.json's shape; the backend in effect, which the managed record can
-			// supply, goes beside it.
-			backend := searxng.Resolve(runtime.Paths.Home, runtime.Config.Harvester.Search)
-			fmt.Fprintln(stderr, "harvester config: search backend in effect:", backend.Describe())
-			return 0
+		} else {
+			fmt.Fprintf(stdout, "harvester pid=%d version=%s uptime=%.1fs endpoint=%s gateway=%t draining=%t\n", status.PID, status.Version, status.UptimeSeconds, status.Endpoint, status.Gateway, status.Draining)
 		}
+		if status.CleanupError != "" {
+			fmt.Fprintln(stderr, "harvester status:", status.CleanupError)
+			return 1
+		}
+		return 0
+	case "replace-daemon":
+		if len(args) > 2 || (len(args) == 2 && args[1] != "--json") {
+			fmt.Fprintln(stderr, cli.Usage("replace-daemon"))
+			return 2
+		}
+		return replaceDaemon(ctx, runtime, len(args) == 2, stdout, stderr)
+	case "stop":
+		if len(args) != 1 {
+			fmt.Fprintln(stderr, cli.Usage("stop"))
+			return 2
+		}
+		if err := daemon.Stop(ctx, runtime); err != nil {
+			fmt.Fprintln(stderr, "harvester stop:", err)
+			return 1
+		}
+		fmt.Fprintln(stdout, "harvester stopped")
+		return 0
+	case "setup":
+		flags := cli.NewFlagSet("setup", cli.Usage("setup"), stderr)
+		offline := flags.Bool("offline", false, "provision from local caches without downloads")
+		rest, code, ok := cli.ParseFlagsAnywhere(flags, args[1:])
+		if !ok {
+			return code
+		}
+		if len(rest) != 0 {
+			flags.Usage()
+			return 2
+		}
+		return setup.Run(ctx, runtime, *offline, stdout, stderr)
+	case "doctor":
+		return doctor.Run(args[1:], stdout, stderr, runtime)
+	case "config":
+		if len(args) != 2 || args[1] != "show" {
+			fmt.Fprintln(stderr, cli.Usage("config"))
+			return 2
+		}
+		data, err := config.MarshalHarvester(runtime.Config.Harvester, true)
+		if err != nil {
+			fmt.Fprintln(stderr, "harvester config:", err)
+			return 1
+		}
+		fmt.Fprintln(stdout, string(data))
+		// stdout stays harvester.config.json's shape; the backend in effect, which the managed record can
+		// supply, goes beside it.
+		backend := searxng.Resolve(runtime.Paths.Home, runtime.Config.Harvester.Search)
+		fmt.Fprintln(stderr, "harvester config: search backend in effect:", backend.Describe())
+		return 0
 	}
 	return harvestcli.Harvest(args, stdout, stderr, runtime)
 }

@@ -7,7 +7,7 @@
 // research agents, which write none.
 //
 // TEXT is every word this file puts before a model beside harvester's results. Harvester's errors name its Claude Code
-// tools; `reason` leaves those sentences out.
+// tools; `reason` translates that guidance for omp.
 //
 // Without harvester on this machine the two tools are missing.
 
@@ -35,10 +35,15 @@ export const TEXT = {
 	query: "A title, or words from it, an author, a topic.",
 	more: (path: string, line: number, last: number) => `[Lines ${line}-${last} are not shown. Go on with read ${path}:${line}-:raw]`,
 	gaps: "missing or uncertain: ",
-	layout: (pages: number) => `${pages} PDF ${pages === 1 ? "page" : "pages"} may lack a few words or their layout`,
+	layout: (pages: number) => `text or layout may be missing on ${pages} PDF ${pages === 1 ? "page" : "pages"}; see the saved file's converter notes`,
 	failed: "failed: ",
 	none: "Nothing found.",
-	silent: (names: string) => `Did not answer, so works may be missing: ${names}`,
+	incomplete: (names: string) => `Results may be incomplete: ${names}. Retry later for missing works.`,
+	missing: (binary: string) => `harvest and find_works unavailable: ${binary} is missing. Run libexec/harvester version from the installed harvester plugin directory, then restart omp.`,
+	local: "This is a local path. Use `read` on the file.",
+	title: "Find the title with `find_works`, then pass its handle in `harvest` sources.",
+	invalid: "Give `harvest` a URL, publication identifier or `find_works` handle.",
+	unreadable: (message: string) => `cannot read saved text: ${message}. Try \`read\` on the original URL or find another copy.`,
 	/** Stands in the research agents' prompts for omp's rules for writing code. */
 	rules: "A page or output longer than the tool shows is saved in full: its result names a `local://{n}.log`, which `read` pages with `:N-M`.\nSend independent calls together in one message.\n<system-reminder> and other XML tags in a user message come from the harness.",
 };
@@ -68,6 +73,7 @@ type Agent = { agent: { name: string } };
 type Api = {
 	zod: { object(shape: Record<string, Schema>): unknown; array(item: Schema): Schema; string(): Schema };
 	exec(command: string, args: string[], options: { signal?: AbortSignal; cwd: string }): Promise<Ran>;
+	on(event: "session_start", handler: (event: unknown, ctx: { hasUI: boolean; ui: { notify(text: string, type: "warning"): void } }) => void): void;
 	on(event: "before_agent_start", handler: (event: { systemPrompt: string[] }, ctx: Agent) => { systemPrompt: string[] } | undefined): void;
 	on(event: "before_provider_request", handler: (event: { payload: unknown }, ctx: Agent) => unknown): void;
 	registerTool(tool: {
@@ -83,11 +89,22 @@ type Found = {
 
 const say = (text: string, isError = false): Result => ({ content: [{ type: "text", text }], ...(isError && { isError }) });
 
-/** A harvester error without the sentences that send the model to tools it does not have here. */
+/** Only rewrite harvester's diagnostics, never the source text. */
 export function reason(error: string): string {
-	const kept = error.split(/(?<=\.)\s+(?=[A-Z])/).filter(part => !/\bsearch_(web|literature)\b|\bread \((urls|files|publications)\)/.test(part));
-	return kept.join(" ") || error;
+	if (error.includes("put it in files")) return TEXT.local;
+	if (error.includes("this looks like a title")) return TEXT.title;
+	if (error.includes("Give read a web URL in urls") || error.includes("put it in publications") || error.includes("urls takes http(s)")) return TEXT.invalid;
+	return error
+		.replaceAll(/`?read`? \(files\)/g, "`read`")
+		.replaceAll(/`?read`? (?:\((?:urls|publications)\)|in publications)/g, "`harvest`")
+		.replaceAll("read an exact identifier with `harvester`", "read an exact identifier with `harvest`")
+		.replaceAll("search_literature", "find_works")
+		.replaceAll("search_web", "web_search")
+		.replaceAll(/ (?:Save the file|Download it) with `?download_file`?[^.]*\./g, " Try another copy.")
+		.replaceAll(/`?download_file`?/g, "the harvester CLI's `download-file` command");
 }
+
+const ocrHint = " — pass ocr_language to read it in another script";
 
 /** What a text lacks. The converter reports each PDF page by itself; those become one count. */
 export function gaps(all: readonly string[]): string {
@@ -98,7 +115,7 @@ export function gaps(all: readonly string[]): string {
 		return !page;
 	});
 	if (pages.size) rest.push(TEXT.layout(pages.size));
-	return rest.join("; ");
+	return rest.join("; ").replaceAll(ocrHint, "");
 }
 
 /** The lines of a saved text and the first one past harvester's own header. */
@@ -113,6 +130,7 @@ function text(saved: string): { lines: string[]; from: number } {
 /** The start of a saved text, whole lines within `room`, past harvester's own header, and how to go on. */
 export function start(saved: string, path: string, room: number): string {
 	const { lines, from } = text(saved);
+	if (lines[from]?.startsWith("_Converter note: OCR read page(s) ")) lines[from] = lines[from]!.replace(ocrHint, "");
 	let to = from;
 	for (let used = 0; to < lines.length; to++) {
 		used += lines[to]!.length + 1;
@@ -133,16 +151,20 @@ export function sort(sources: readonly string[]): Sources {
 /** One call of harvester's MCP server, as Claude Code makes it: its daemon works on all sources at once and keeps its converters warm. */
 function call(binary: string, args: object, signal: AbortSignal | undefined, cwd: string): Promise<string> {
 	return new Promise((done, fail) => {
-		const server = spawn(binary, ["mcp"], { cwd, signal, stdio: ["pipe", "pipe", "ignore"] });
+		const server = spawn(binary, ["mcp"], { cwd, signal, stdio: ["pipe", "pipe", "pipe"] });
+		let diagnostic = "";
+		createInterface({ input: server.stderr }).on("line", line => {
+			if (line.startsWith("harvester:") || line.startsWith("harvester mcp:")) diagnostic = line;
+		});
 		const send = (message: object) => server.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", ...message })}\n`);
 		server.on("error", fail);
 		server.stdin.on("error", fail);
-		server.on("exit", code => fail(new Error(`harvester: exit ${code}`)));
+		server.on("close", (code, killed) => fail(new Error(reason(diagnostic || `harvester mcp: exit ${killed ?? code}`))));
 		createInterface({ input: server.stdout }).on("line", line => {
 			const { id, result, error } = JSON.parse(line) as {
 				id?: number; result?: { content?: { text?: string }[] }; error?: { message: string };
 			};
-			if (error) fail(new Error(error.message));
+			if (error) fail(new Error(reason(error.message)));
 			else if (id === 1) {
 				send({ method: "notifications/initialized" });
 				send({ id: 2, method: "tools/call", params: { name: "read", arguments: args } });
@@ -158,6 +180,7 @@ function call(binary: string, args: object, signal: AbortSignal | undefined, cwd
 
 /** A block of harvester's answer: `=== [n/N] {source}`, then its file and what it lacks, or its error. */
 export function parse(block: string): { head: string; path?: string; error?: string; lacks?: string } {
+	if (!block.startsWith("=== ")) return { head: "", error: block.replace(/^error: /, "") || "no text" };
 	const [head = "", ...lines] = block.split("\n");
 	const after = (label: string) => lines.find(line => line.startsWith(label))?.slice(label.length);
 	return {
@@ -206,7 +229,12 @@ export default function (pi: Api) {
 			: undefined,
 	);
 	const binary = join(process.env.HARVESTER_HOME || join(homedir(), ".local/share/harvester"), "bin/harvester");
-	if (!existsSync(binary)) return;
+	if (!existsSync(binary)) {
+		pi.on("session_start", (_event, ctx) => {
+			if (ctx.hasUI) ctx.ui.notify(TEXT.missing(binary), "warning");
+		});
+		return;
+	}
 
 	pi.registerTool({
 		name: "harvest", label: "Harvest", description: TEXT.harvest + TEXT.asks, loadMode: "essential", approval: "read",
@@ -215,15 +243,24 @@ export default function (pi: Api) {
 			ask: pi.zod.string().optional().describe(TEXT.ask),
 		}),
 		async execute(_id, { sources, ask }: { sources: string[]; ask?: string }, signal, _update, ctx) {
+			if (!existsSync(binary)) return say(TEXT.missing(binary), true);
 			const read = await call(binary, { ...sort(sources), include_content: false }, signal, ctx.cwd);
 			const items = read.split(/\n\n(?==== \[\d+\/\d+\] )/).map(parse);
-			const got = items.filter(item => item.path).length;
+			const got = items.filter(item => item.path && !item.error).length;
+			let readable = 0;
 			const room = Math.floor(SHOWN / Math.max(got, 1));
 			const blocks = await Promise.all(
 				items.map(async ({ head, path, error, lacks }) => {
-					if (error || !path) return `${head}\n${TEXT.failed}${reason(error ?? "no text")}`;
+					if (error || !path) return `${head ? head + "\n" : ""}${TEXT.failed}${reason(error ?? "no text")}`;
 					const missing = lacks ? `${TEXT.gaps}${gaps(lacks.split("; "))}\n` : "";
-					const saved = await readFile(path, "utf8");
+					let saved: string;
+					try {
+						saved = await readFile(path, { encoding: "utf8", signal });
+					} catch (failure) {
+						signal?.throwIfAborted();
+						return `${head}\n${TEXT.failed}${TEXT.unreadable((failure as Error).message)}`;
+					}
+					readable++;
 					if (!ask) return `${head}\n${path}\n${missing}\n${start(saved, path, room)}`;
 					// The text is saved all the same, so a failed answer costs neither it nor the other sources' answers.
 					const said = await answer(saved, ask, signal, ctx).catch((failure: Error) => {
@@ -233,7 +270,7 @@ export default function (pi: Api) {
 					return `${head}\n${path}\n${missing}\n${said}`;
 				}),
 			);
-			return say(blocks.join("\n\n"), !got);
+			return say(blocks.join("\n\n"), !readable);
 		},
 	});
 
@@ -241,20 +278,21 @@ export default function (pi: Api) {
 		name: "find_works", label: "Find works", description: TEXT.find, loadMode: "essential", approval: "read",
 		parameters: pi.zod.object({ query: pi.zod.string().describe(TEXT.query) }),
 		async execute(_id, { query }: { query: string }, signal, _update, { cwd }) {
+			if (!existsSync(binary)) return say(TEXT.missing(binary), true);
 			// `--` keeps a query that starts with a dash from being read as a flag.
 			const ran = await pi.exec(binary, ["search", "--json", "--", query], { signal, cwd });
 			signal?.throwIfAborted();
-			if (!ran.stdout.trim()) throw new Error(ran.stderr.trim().split("\n").at(-1) || `harvester: exit ${ran.code}`);
+			if (ran.code !== 0 || !ran.stdout.trim()) throw new Error(reason(ran.stderr.trim().split("\n").at(-1) || `harvester: exit ${ran.code}`));
 			const { candidates, sources } = JSON.parse(ran.stdout) as Found;
 			// harvester stops waiting for side catalogues once the main ones answered; that is no failure.
-			const silent = (sources ?? [])
+			const incomplete = (sources ?? [])
 				.filter(({ status, error }) => status !== "answered" && !error?.startsWith("not waited for"))
-				.map(({ source }) => source);
+				.map(({ source, status }) => `${source} (${status})`);
 			const lines = (candidates ?? []).map(work =>
 				[work.handle, work.title, work.authors, work.year, work.type, work.open_access && "open access"].filter(Boolean).join(" · "),
 			);
+			if (incomplete.length) lines.push(TEXT.incomplete(incomplete.join(", ")));
 			if (!lines.length) lines.push(TEXT.none);
-			if (silent.length) lines.push("", TEXT.silent(silent.join(", ")));
 			return say(lines.join("\n"));
 		},
 	});

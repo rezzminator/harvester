@@ -17,10 +17,7 @@ import (
 // askAlias keeps the originally attempted `harvester --ask -p ...`
 // spelling useful while `harvester ask -p ...` remains the canonical form.
 func askAlias(args []string) ([]string, bool) {
-	for index, argument := range args {
-		if argument != "--ask" {
-			continue
-		}
+	if index := cli.OptionIndex(args, "--ask"); index >= 0 {
 		result := make([]string, 0, len(args)-1)
 		result = append(result, args[:index]...)
 		result = append(result, args[index+1:]...)
@@ -30,11 +27,7 @@ func askAlias(args []string) ([]string, bool) {
 }
 
 func runAsk(args []string, stdout, stderr io.Writer, runtime config.Runtime) int {
-	flags := cli.NewFlagSet(
-		"harvest ask",
-		"usage: harvester ask -p <prompt> [--engine claude|codex] [--model MODEL] [--effort EFFORT] [--refresh] <url|doi|path>...",
-		stderr,
-	)
+	flags := cli.NewFlagSet("harvest ask", cli.Usage(askVerb), stderr)
 	prompt := flags.String("prompt", "", "question answered only from the harvested sources")
 	flags.StringVar(prompt, "p", "", "question answered only from the harvested sources")
 	engineName := flags.String("engine", "", "ask engine (claude or codex; default from config)")

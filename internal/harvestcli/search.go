@@ -29,15 +29,10 @@ var newSearchService = func(runtime harvestmcp.Runtime) (*harvestmcp.Service, er
 }
 
 // runSearch is `harvester search <query>...`: the search_literature
-// tool's own search (Service.SearchLiterature) and text (RenderFind), so the
-// CLI answers exactly what the tool answers — ranked candidates, each with its
+// tool's own search (Service.SearchLiterature) with CLI guidance — ranked candidates, each with its
 // type and handle, and every discovery source's status.
 func runSearch(args []string, stdout, stderr io.Writer, runtime config.Runtime) int {
-	flags := cli.NewFlagSet(
-		"harvest search",
-		"usage: harvester search [--type any|paper|book] [--limit N] [--json] <query>...",
-		stderr,
-	)
+	flags := cli.NewFlagSet("harvest search", cli.Usage(searchVerb), stderr)
 	workType := flags.String("type", "any", "the kind of work to find: any, paper or book")
 	limit := flags.Int("limit", searchDefaultLimit, fmt.Sprintf("maximum candidates, 1 to %d", searchMaxLimit))
 	jsonOutput := flags.Bool(jsonFlag, false, "print the machine-readable candidates and sources")
@@ -76,7 +71,7 @@ func runSearch(args []string, stdout, stderr io.Writer, runtime config.Runtime) 
 		fmt.Fprintf(stderr, "harvester search: close converter: %v\n", closeErr)
 	}
 	if err != nil {
-		fmt.Fprintf(stderr, "harvester search: %v\n", err)
+		fmt.Fprintf(stderr, "harvester search: %s\n", cliDiagnostic.Replace(err.Error()))
 		return 1
 	}
 	if *jsonOutput {
@@ -88,6 +83,6 @@ func runSearch(args []string, stdout, stderr io.Writer, runtime config.Runtime) 
 		fmt.Fprintln(stdout, string(encoded))
 		return 0
 	}
-	fmt.Fprintln(stdout, harvestmcp.RenderFind(query, found))
+	fmt.Fprintln(stdout, harvestmcp.RenderFindCLI(query, found))
 	return 0
 }

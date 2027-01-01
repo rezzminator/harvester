@@ -69,12 +69,20 @@ func TestHarvestSearchPrintsCandidatesWithTypeAndSources(t *testing.T) {
 		t.Fatalf("search code=%d stdout=%q stderr=%q", code, stdout, stderr)
 	}
 	for _, want := range []string{
-		`1 candidate work(s) for "Deep learning"`, "\n\n=== [1/1] Deep learning\nhandle: ", "\npaper · 2015\n",
+		`1 candidate work(s) for "Deep learning"`, "harvester <handle>", "\n\n=== [1/1] Deep learning\nhandle: ", "\npaper · 2015\n",
 		"\n\nsources: ", "OpenAlex answered (1)",
 	} {
 		if !strings.Contains(stdout, want) {
 			t.Errorf("search output omits %q:\n%s", want, stdout)
 		}
+	}
+}
+
+func TestSearchKeepsEveryWordAfterSeparator(t *testing.T) {
+	fakeDiscovery(t)
+	code, stdout, stderr := harvestSearch(t, "before", "--", "-title", "--help", "--limit", "--ask")
+	if code != 0 || !strings.Contains(stdout, `for "before -title --help --limit --ask"`) {
+		t.Fatalf("literal search code=%d stdout=%q stderr=%q", code, stdout, stderr)
 	}
 }
 

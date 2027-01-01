@@ -17,11 +17,12 @@ import (
 // ReadView is how a read answer renders its items: the MCP read tool's and
 // the harvester command's one rendering (RenderReadItems).
 type ReadView struct {
-	SizeOnly      bool // include_content:false: a size line stands in for the content
-	Remote        bool // the remote server: no item names a server path
-	InlineCap     int  // the most content characters one item shows; <= 0 is the default
-	Budget        int  // the most UTF-8 bytes the answer's text holds, every block together; <= 0 is the default
-	SearchEnabled bool // a web search backend is configured, so a failure may name search_web
+	SizeOnly      bool                // include_content:false: a size line stands in for the content
+	Remote        bool                // the remote server: no item names a server path
+	InlineCap     int                 // the most content characters one item shows; <= 0 is the default
+	Budget        int                 // the most UTF-8 bytes the answer's text holds, every block together; <= 0 is the default
+	SearchEnabled bool                // a web search backend is configured, so a failure may name search_web
+	Diagnostic    func(string) string // optional caller wording for errors and partial notices, before budgeting
 }
 
 // defaultResultBytes is output.maxResultBytes's default, the budget of one
@@ -51,13 +52,14 @@ type ReadPage struct {
 
 // readItem is one item of a read answer before the budget sets its page.
 type readItem struct {
-	lines   []string // header, path and status lines
-	failed  bool
-	paged   bool   // the item shows content: it neither failed nor is a size probe
-	content string // the content it may show: its inline content within the view's character cap
-	start   int    // the character of the item's content that content starts at (read's offset)
-	total   int    // the characters of the item's whole content
-	path    bool   // the item names its artifact's path
+	lines      []string // header, path and status lines
+	failed     bool
+	paged      bool   // the item shows content: it neither failed nor is a size probe
+	content    string // the content it may show: its inline content within the view's character cap
+	start      int    // the character of the item's content that content starts at (read's offset)
+	total      int    // the characters of the item's whole content
+	path       bool   // the item names its artifact's path
+	diagnostic func(string) string
 }
 
 // RenderReadItem is item's text block, n of total in its call, rendered
@@ -102,13 +104,20 @@ func newReadItem(n, total int, item string, result harvest.Result, view ReadView
 		if result.Error == "" && path != "" {
 			lines = append(lines, path)
 		}
+		if view.Diagnostic != nil {
+			message = view.Diagnostic(message)
+		}
 		return readItem{lines: append(lines, "error: "+message), failed: true}
 	}
 	if path != "" {
 		lines = append(lines, path)
 	}
 	if result.Partial != "" {
-		lines = append(lines, "partial: "+strings.Join(harvest.PublicGaps(result.Partial), "; "))
+		partial := strings.Join(harvest.PublicGaps(result.Partial), "; ")
+		if view.Diagnostic != nil {
+			partial = view.Diagnostic(partial)
+		}
+		lines = append(lines, "partial: "+partial)
 	}
 	if view.SizeOnly {
 		return readItem{lines: append(lines, sizeLine(result.Chars))}
@@ -116,7 +125,8 @@ func newReadItem(n, total int, item string, result harvest.Result, view ReadView
 	content, _ := viewContent(result, view)
 	return readItem{
 		lines: lines, paged: true, content: content, start: result.Offset, path: path != "",
-		total: max(result.Chars, result.Offset+utf8.RuneCountInString(strings.TrimRight(content, trailingSpace))),
+		diagnostic: view.Diagnostic,
+		total:      max(result.Chars, result.Offset+utf8.RuneCountInString(strings.TrimRight(content, trailingSpace))),
 	}
 }
 
@@ -166,6 +176,9 @@ func (item readItem) truncated(page ReadPage) string {
 		page.Start, page.End, item.total, page.End)
 	if item.path {
 		line += ", or read the full text at the path"
+	}
+	if item.diagnostic != nil {
+		return item.diagnostic(line)
 	}
 	return line
 }
@@ -398,6 +411,15 @@ func readError(err error) *mcp.CallToolResult {
 // work is absent: the search_literature answer and harvester
 // search's output.
 func RenderFind(query string, found FindOutput) string {
+	return renderFind(query, found, "pick one and read it with `read`, passing its handle in publications", "Try search_web (when configured) or a plain web search, or rephrase — a more exact title helps.")
+}
+
+// RenderFindCLI keeps the search result shape but names the CLI, not an MCP tool.
+func RenderFindCLI(query string, found FindOutput) string {
+	return renderFind(query, found, "pass a handle to `harvester <handle>`", "Try a more exact title or a web search.")
+}
+
+func renderFind(query string, found FindOutput, readHint, emptyHint string) string {
 	candidates, sources := found.Candidates, found.Sources
 	statuses := make([]string, 0, len(sources))
 	var failed bool
@@ -425,13 +447,11 @@ func RenderFind(query string, found FindOutput) string {
 	}
 	if len(candidates) == 0 {
 		return fmt.Sprintf(
-			"No candidate works found for %q. Try search_web (when configured) or a plain web search, or rephrase — a more exact title helps.",
-			query,
+			"No candidate works found for %q. %s", query, emptyHint,
 		) + footer
 	}
 	blocks := []string{fmt.Sprintf(
-		"%d candidate work(s) for %q — pick one and read it with `read`, passing its handle in publications:",
-		len(candidates), query,
+		"%d candidate work(s) for %q — %s:", len(candidates), query, readHint,
 	)}
 	for index, candidate := range candidates {
 		values := []string{}

@@ -74,10 +74,53 @@ func TestDoctorHelpExitStatus(t *testing.T) {
 				}
 				return
 			}
-			if err != nil || !strings.Contains(string(output), "Usage of harvester doctor:") {
+			if err != nil || !strings.Contains(string(output), "usage: harvester doctor") {
 				t.Fatalf("doctor help: error=%v output=%s", err, output)
 			}
 		})
+	}
+}
+
+func TestHelpBypassesBrokenConfigAndLogs(t *testing.T) {
+	home := t.TempDir()
+	path := filepath.Join(home, "broken.json")
+	if err := os.WriteFile(path, []byte("broken"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("HARVESTER_CONFIG", path)
+	logs := filepath.Join(home, "logs")
+	t.Setenv(paths.EnvPluginLogDir, logs)
+	for _, topic := range []string{"", "mcp", "serve", "version", "setup", "status", "stop", "replace-daemon", "doctor", "config", "config path", "config show", "ask", "search", "download-file"} {
+		words := strings.Fields(topic)
+		for _, args := range [][]string{append([]string{"help"}, words...), append(words, "--help"), append(words, "-h")} {
+			var stdout, stderr bytes.Buffer
+			code := run(context.Background(), args, strings.NewReader(""), &stdout, &stderr)
+			if code != 0 || stderr.Len() != 0 || !strings.Contains(stdout.String(), "usage: harvester "+topic) {
+				t.Errorf("%v code=%d stdout=%q stderr=%q", args, code, stdout.String(), stderr.String())
+			}
+		}
+	}
+	for _, args := range [][]string{{"doctor", "--contract", "--help"}, {"--ask", "--help"}, {"search", "words", "--help"}} {
+		var stdout, stderr bytes.Buffer
+		if code := run(context.Background(), args, strings.NewReader(""), &stdout, &stderr); code != 0 || stderr.Len() != 0 || stdout.Len() == 0 {
+			t.Errorf("%v code=%d stdout=%q stderr=%q", args, code, stdout.String(), stderr.String())
+		}
+	}
+	var stdout, stderr bytes.Buffer
+	if code := run(context.Background(), []string{"help", "missing"}, strings.NewReader(""), &stdout, &stderr); code != 2 || stdout.Len() != 0 || !strings.Contains(stderr.String(), "missing") {
+		t.Errorf("unknown topic code=%d stdout=%q stderr=%q", code, stdout.String(), stderr.String())
+	}
+	if _, err := os.Stat(logs); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("help touched logs: %v", err)
+	}
+}
+
+func TestHelpIsLiteralAsFlagValue(t *testing.T) {
+	for _, args := range [][]string{{"ask", "-p", "--help"}, {"--ask", "--prompt", "-h"}, {"download-file", "--header", "--help"}, {"search", "--limit", "--help"}} {
+		var stdout, stderr bytes.Buffer
+		if code := run(context.Background(), args, strings.NewReader(""), &stdout, &stderr); code != 2 || stdout.Len() != 0 || stderr.Len() == 0 {
+			t.Errorf("%v code=%d stdout=%q stderr=%q", args, code, stdout.String(), stderr.String())
+		}
 	}
 }
 

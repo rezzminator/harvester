@@ -97,6 +97,22 @@ func TestHarvestDownloadVerbPointsAtDownloadFile(t *testing.T) {
 	}
 }
 
+func TestHarvestTranslatesOnlyDiagnostics(t *testing.T) {
+	runtime := downloadRuntime(t)
+	good := filepath.Join(runtime.Paths.Home, "source.txt")
+	const body = "The source literally says read (files) and search_literature."
+	if err := os.WriteFile(good, []byte(body), 0600); err != nil {
+		t.Fatal(err)
+	}
+	for _, format := range []string{"--json", "--json=false"} {
+		var stdout, stderr bytes.Buffer
+		code := Harvest([]string{format, good, filepath.Join(runtime.Paths.Home, "gone.txt")}, &stdout, &stderr, runtime)
+		if code != 1 || !strings.Contains(stdout.String(), body) || !strings.Contains(stdout.String(), "`harvester` reads existing files") {
+			t.Fatalf("%s code=%d stdout=%q stderr=%q", format, code, stdout.String(), stderr.String())
+		}
+	}
+}
+
 // TestHarvestPagesALongSourceByOffset: harvester applies the read tool's
 // answer budget; --json names the offset that continues a cut source
 // (next_offset) and keeps chars, and following --offset to the end
@@ -116,7 +132,7 @@ func TestHarvestPagesALongSourceByOffset(t *testing.T) {
 	want := strings.TrimSpace(body.String())
 	var stdout, stderr bytes.Buffer
 	if code := Harvest([]string{source}, &stdout, &stderr, runtime); code != 0 ||
-		len(stdout.String()) > 701 || !strings.Contains(stdout.String(), "\ntruncated: chars 0-") {
+		len(stdout.String()) > 701 || !strings.Contains(stdout.String(), "\ntruncated: chars 0-") || !strings.Contains(stdout.String(), "with --offset ") {
 		t.Fatalf("text read code=%d %d bytes stdout=%q stderr=%q", code, len(stdout.String()), stdout.String(), stderr.String())
 	}
 	var got strings.Builder

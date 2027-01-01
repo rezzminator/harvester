@@ -33,11 +33,7 @@ type downloadItem struct {
 // tool's entry). The --header set is validated as the tool validates it,
 // before any request; a failed item is a named ERROR receipt and exit 1.
 func runDownload(args []string, stdout, stderr io.Writer, runtime config.Runtime) int {
-	flags := cli.NewFlagSet(
-		"harvest download-file",
-		"usage: harvester download-file [--json] [--header 'Name: value']... <url>...",
-		stderr,
-	)
+	flags := cli.NewFlagSet("harvest download-file", cli.Usage(downloadFileVerb), stderr)
 	jsonOutput := flags.Bool(jsonFlag, false, "print machine-readable download objects")
 	lines := harvest.HeaderFlag(flags)
 	sources, code, ok := cli.ParseFlagsAnywhere(flags, args)
@@ -102,7 +98,7 @@ func downloadOne(
 		Via: harvest.PublicMethod(result.Method), Gaps: harvest.PublicGaps(result.Partial), // an empty list is omitted
 	}
 	if result.Error != "" {
-		item.Error, item.ErrorKind = result.Error, harvest.PublicFailure(source, result).ErrorKind
+		item.Error, item.ErrorKind = cliDiagnostic.Replace(result.Error), harvest.PublicFailure(source, result).ErrorKind
 		return item
 	}
 	contentType, size, err := sniffFile(result.Path)
