@@ -1,6 +1,6 @@
 ---
 name: rr-pro
-description: rr tier 2 on opus medium
+description: rr tier 2 on opus medium. Research only, never writes code.
 tools: web_search, read, write
 spawns: sub-rr
 model: opus
